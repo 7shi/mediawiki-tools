@@ -1,4 +1,4 @@
-import io, re, sqlite3, xml.etree.ElementTree as ET
+import html, io, re, sqlite3, xml.etree.ElementTree as ET
 
 def target_spos_slen(db):
     with open(db, "rb") as f: pass
@@ -22,7 +22,7 @@ def getpages(data):
             if (m := pattern1.match(line)):
                 tag = m[1]
                 if tag == "title":
-                    title = entity(m[2])
+                    title = html.unescape(m[2])
                 elif tag == "ns":
                     ns = int(m[2])
                     id = 0
@@ -32,7 +32,7 @@ def getpages(data):
                 elif tag == "text":
                     yield title, ns, id, rd, iter([m[2]])
             elif (m := pattern2.match(line)):
-                rd = entity(m[1])
+                rd = html.unescape(m[1])
             elif line.startswith("<text "):
                 p = line.find(">")
                 if line[p - 1] == "/": continue
@@ -76,60 +76,171 @@ def splittext(pattern, text):
                     line = next(text, "")
             yield m[1].strip(), g()
 
-def entity(s):
-    if s.find("&") < 0: return s
-    return (s.replace("&quot;", '"')
-             .replace("&lt;", "<")
-             .replace("&gt;", ">")
-             .replace("&nbsp;", " ")
-             .replace("&amp;", "&")
-             .replace("&#039;", "'"))
-
 def removens(t):
     i = t.find(":")
     return t if i < 0 else t[i + 1:]
 
 pcomment = re.compile("<!--.*?-->")
-pbracket = re.compile("{{{.+?}}}")
-pparam   = re.compile(r"\{\{\{\s*([^{}|]+?)\s*(?:\|([^{}]*))?\}\}\}")
 plink    = re.compile(r"\[\[(.+?)\]\]")
+
+def split_toplevel(s, sep="|"):
+    """Split s by sep, but not at a sep nested inside {{...}} or {{{...}}}
+    (e.g. so as not to misfire when extracting the caption of [[File:x.png|caption {{Foo|bar}}]]
+    or splitting the arguments of a template call {{Foo|[[Page|Text]]}}).
+    """
+    parts, buf, depth, i, n = [], "", 0, 0, len(s)
+    while i < n:
+        two = s[i:i + 2]
+        if two in ("{{", "[["):
+            depth += 1
+            buf += two
+            i += 2
+        elif two in ("}}", "]]") and depth > 0:
+            depth -= 1
+            buf += two
+            i += 2
+        elif s[i] == sep and depth == 0:
+            parts.append(buf)
+            buf = ""
+            i += 1
+        else:
+            buf += s[i]
+            i += 1
+    parts.append(buf)
+    return parts
 
 def substitute_params(body, args):
     """Replace {{{name}}} / {{{name|default}}} / {{{1}}} in a template body with the actual arguments.
 
-    To handle nesting where the default value is itself another parameter reference,
-    such as {{{a|{{{b}}}}}}, repeat the substitution until nothing changes (a fixed point).
+    A default value may contain not only nested parameter references such as {{{a|{{{b}}}}}}
+    but also unexpanded template calls ({{...}}) such as {{{1|Special:Search/{{PAGENAME}}}}},
+    so the extent of {{{...}}} is determined by a scanner that tracks brace matching rather than
+    a simple regular expression. The default value after the name separator is not expanded here;
+    expanding {{...}} in it is left to the subsequent replace().
     """
     positional = [a for a in args if "=" not in a]
     named = dict(a.split("=", 1) for a in args if "=" in a)
-    def rep(m):
-        key = m[1]
-        if key in named:
-            return named[key]
-        if key.isdigit() and 0 < int(key) <= len(positional):
-            return positional[int(key) - 1]
-        return m[2] if m[2] is not None else ""
+    def value_for(name, has_default, default):
+        if name in named:
+            return named[name]
+        if name.isdigit() and 0 < int(name) <= len(positional):
+            return positional[int(name) - 1]
+        return default if has_default else ""
+    def scan(s):
+        out, i, n = "", 0, len(s)
+        while i < n:
+            if s[i:i + 3] == "{{{":
+                depth = 1
+                j = i + 3
+                while j < n and depth > 0:
+                    if s[j:j + 3] == "{{{":
+                        depth += 1
+                        j += 3
+                    elif s[j:j + 3] == "}}}":
+                        depth -= 1
+                        j += 3
+                    elif s[j:j + 2] == "{{":
+                        k, d2 = j + 2, 1
+                        while k < n and d2 > 0:
+                            if s[k:k + 2] == "{{":
+                                d2 += 1
+                                k += 2
+                            elif s[k:k + 2] == "}}":
+                                d2 -= 1
+                                k += 2
+                            else:
+                                k += 1
+                        j = k
+                    else:
+                        j += 1
+                inner = scan(s[i + 3:j - 3])
+                name, sep, default = inner.partition("|")
+                out += value_for(name.strip(), sep == "|", default)
+                i = j
+            else:
+                out += s[i]
+                i += 1
+        return out
+    return scan(body)
+
+pmagicword = re.compile(r"^(?:subst:|safesubst:|<noinclude/>)*#")
+pformatnum = re.compile(r"^(?:subst:|safesubst:|<noinclude/>)*formatnum:\s*")
+
+# Remove reference tags and non-text tags (discarding their content)
+pref     = re.compile(r"<ref\b[^>]*/>|<ref\b[^>]*>.*?</ref>", re.IGNORECASE | re.DOTALL)
+pdroptag = re.compile(r"<(gallery|math)\b[^>]*>.*?</\1>", re.IGNORECASE | re.DOTALL)
+# Remove presentational tags (keeping their content, regardless of tag name)
+pkeeptag = re.compile(r"</?[a-zA-Z][^>]*>")
+pbr      = re.compile(r"<br\s*/?>", re.IGNORECASE)
+# Remove category links (metadata, not body text)
+pcategory = re.compile(r"\[\[(?:Kategorio|Category):[^\]]*\]\]", re.IGNORECASE)
+ptable    = re.compile(r"\{\|.*?\|\}", re.DOTALL)
+# Remnants of unresolved templates that replace() could not resolve (magic words, etc.)
+punresolved   = re.compile(r"\{\{[^{}]*\}\}")
+pheading      = re.compile(r"={2,}\s*(.*?)\s*={2,}")
+pextlink_text = re.compile(r"\[https?://[^\s\]]+\s+([^\]]+)\]")
+pextlink_bare = re.compile(r"\[https?://[^\s\]]+\]")
+pquote        = re.compile(r"'{2,}")
+plistmarker   = re.compile(r"^[*#:;]+\s*")
+# Exclude remnant lines of table/template syntax (lines starting with |, !, {, })
+droplineprefixes = ("|", "!", "{", "}")
+
+def strip(templates, text):
+    """Strip markup from Wikitext, producing simple plain text"""
+    if not text:
+        return ""
+
+    # Remove reference/non-text tags (with their content)
+    text = pref.sub("", text)
+    text = pdroptag.sub("", text)
+
+    # Remove category links
+    text = pcategory.sub("", text)
+
+    # Simple removal of tables
+    text = ptable.sub("", text)
+
+    # Resolve comments, templates, and internal links
+    text = replace(templates, text)
+
+    # Remove remnants of unresolved templates (built-in magic words, etc.)
     while True:
-        new_body = pparam.sub(rep, body)
-        if new_body == body:
-            return new_body
-        body = new_body
+        new_text = punresolved.sub("", text)
+        if new_text == text:
+            break
+        text = new_text
 
-def replace(templates, s, depth=None):
-    """Resolve templates and internal links.
+    # Convert <br> to a newline, then remove other presentational tags (keeping their content)
+    text = pbr.sub("\n", text)
+    text = pkeeptag.sub("", text)
 
-    depth: maximum nesting depth of template expansion (None for unlimited).
-    A parameter for experimenting with and investigating the expansion of recursively
-    nested templates (e.g. coordinate-label templates on map images) by limiting the depth.
-    Once the limit is reached, templates are treated as if unresolved (the last pipe
-    segment if there are parameters, otherwise left as-is).
-    """
+    # Remove heading markup (== text ==)
+    text = pheading.sub(r"\1", text)
+
+    # Replace external links [URL text] -> text
+    text = pextlink_text.sub(r"\1", text)
+    text = pextlink_bare.sub("", text)
+
+    # Remove bold/italic ('', ''')
+    text = pquote.sub("", text)
+
+    # Strip list markers but keep the line's text
+    lines = []
+    for line in text.split("\n"):
+        line = line.strip()
+        if not line or line.startswith(droplineprefixes):
+            continue
+        line = plistmarker.sub("", line).strip()
+        if line:
+            lines.append(line)
+
+    return "\n".join(lines)
+
+def replace(templates, s):
+    """Resolve templates and internal links."""
     s = pcomment.sub("", s)
-    s = pbracket.sub("", s)
     while (m := plink.search(s)):
-        s = s[:m.start()] + m[1].split("|")[-1] + s[m.end():]
-    expandable = depth is None or depth > 0
-    next_depth = None if depth is None else depth - 1
+        s = s[:m.start()] + split_toplevel(m[1])[-1] + s[m.end():]
 
     def f(s):
         # Match {{ }} in a single pass with a stack (resolved from the inside out).
@@ -148,17 +259,26 @@ def replace(templates, s, depth=None):
             elif two == "}}" and stack:
                 start = stack.pop()
                 inner = out[start + 2:]
-                s3 = inner.split("|")
-                if len(s3) > 1:
-                    t = templates.get(s3[0].strip(), None) if expandable else None
+                s3 = split_toplevel(inner)
+                name = s3[0].strip()
+                if pmagicword.match(name):
+                    # Parser functions such as {{#if:}}, {{#invoke:}}, {{#switch:}}
+                    # have no entity in the templates table; treating them as unresolved templates
+                    # would leave the last pipe segment (part of the arguments) behind,
+                    # so remove them together with their content.
+                    out = out[:start]
+                elif (m := pformatnum.match(name)):
+                    out = out[:start] + name[m.end():]
+                elif len(s3) > 1:
+                    t = templates.get(name, None)
                     if t:
-                        out = out[:start] + replace(templates, substitute_params(t, s3[1:]), next_depth)
+                        out = out[:start] + replace(templates, substitute_params(t, s3[1:]))
                     else:
                         out = out[:start] + s3[-1]
                 else:
-                    t = templates.get(s3[0], None) if expandable else None
+                    t = templates.get(name, None)
                     if t:
-                        out = out[:start] + replace(templates, t, next_depth)
+                        out = out[:start] + replace(templates, substitute_params(t, []))
                     else:
                         out += "}}"  # leave unresolved templates as "{{...}}"
                 i += 2

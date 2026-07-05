@@ -1,5 +1,5 @@
 from mediawiki_parse import *
-import bz2, re
+import bz2, html, re
 
 def getstreams(target):
     size = 1024 * 1024  # 1MB
@@ -25,9 +25,9 @@ def langcode(text):
     ret = {}
     pattern1 = re.compile(r'm\["(.+?)"\]')
     pattern2 = re.compile('"(.+?)"')
-    while (line := entity(next(text, ""))):
+    while (line := html.unescape(next(text, ""))):
         if (m1 := pattern1.match(line)):
-            line = entity(next(text, ""))
+            line = html.unescape(next(text, ""))
             if (m2 := pattern2.search(line)):
                 ret[m1[1]] = m2[1]
     return ret
@@ -48,7 +48,7 @@ def getlangs(arg):
         pages.append((id, sid, ns, title))
         if rd: redirects.append((id, ns, title, rd))
         if ns == NS_TEMPLATE:
-            t = entity("".join(text)).replace("\n", "<br>").replace("\t", " ")
+            t = html.unescape("".join(text)).replace("\n", "<br>").replace("\t", " ")
             if (m := ptmpl1.search(t)): t = m[1]
             t = ptmpl2.sub("", t)
             t = ptmpl3.sub("", t)
@@ -60,7 +60,7 @@ def getlangs(arg):
         langs = set()
         for line in text:
             if (m := psub.match(line)):
-                lang = entity(m[1].strip())
+                lang = html.unescape(m[1].strip())
                 if not lang in langs:
                     langs.add(lang)
                     idlang.append((id, lang))

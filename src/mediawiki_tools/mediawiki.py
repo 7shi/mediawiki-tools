@@ -1,4 +1,4 @@
-import argparse, bz2, functools, io, os, signal, sqlite3, sys, xml.etree.ElementTree as ET
+import argparse, bz2, functools, html, io, os, signal, sqlite3, sys, xml.etree.ElementTree as ET
 
 from mediawiki_tools import mediawiki_parse
 
@@ -44,6 +44,11 @@ class DB:
         result = self.cur.execute(
             "SELECT sid, title FROM pages WHERE id = ?", (id,)).fetchone()
         return result if result else (None, None)
+
+    def templates(self):
+        return {title: html.unescape(include)
+                for title, include in self.cur.execute(
+                    "SELECT title, include FROM templates").fetchall()}
 
     @functools.lru_cache(maxsize=1000)
     def pages(self, blockid):
@@ -94,12 +99,13 @@ if __name__ == "__main__":
     parser.add_argument("-x", dest="xml", action="store_true", help="XML <page>")
     parser.add_argument("-s", dest="siteinfo", action="store_true", help="XML <siteinfo>")
     parser.add_argument("-i", dest="idmode", action="store_true", help="search by id")
-    parser.add_argument("-e", dest="expand", action="store_true",
-                         help="expand templates/links via mediawiki_parse.replace")
-    parser.add_argument("-d", dest="depth", type=int, metavar="N",
-                         help="template expansion depth limit (with -e; default: unlimited)")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--raw", dest="raw", action="store_true",
+                        help="output the page text as-is, without expanding templates/links")
+    group.add_argument("--strip", dest="strip", action="store_true",
+                        help="expand templates/links and strip markup down to plain text")
     parser.add_argument("-t", dest="timeout", type=float, metavar="SEC",
-                         help="abort (with -e) if expansion takes longer than SEC seconds")
+                         help="abort if expansion takes longer than SEC seconds")
     args = parser.parse_args()
     if not args.siteinfo and args.title is None:
         parser.error("title required unless -s is given")
@@ -113,15 +119,16 @@ if __name__ == "__main__":
             print("page not found:", args.title)
             exit(1)
         text = to_xml(page.xml) if args.xml else page.text
-        if args.expand:
-            templates = dict(db.cur.execute("SELECT title, include FROM templates").fetchall())
+        if not args.xml and not args.raw:
+            templates = db.templates()
             if args.timeout:
                 def on_timeout(signum, frame):
                     raise TimeoutError(f"expansion exceeded {args.timeout}s")
                 signal.signal(signal.SIGALRM, on_timeout)
                 signal.setitimer(signal.ITIMER_REAL, args.timeout)
             try:
-                text = mediawiki_parse.replace(templates, mediawiki_parse.entity(text), args.depth)
+                text = html.unescape(text)
+                text = (mediawiki_parse.strip if args.strip else mediawiki_parse.replace)(templates, text)
             except TimeoutError as e:
                 print(e, file=sys.stderr)
                 exit(1)
