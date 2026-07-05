@@ -168,12 +168,17 @@ pformatnum = re.compile(r"^(?:subst:|safesubst:|<noinclude/>)*formatnum:\s*")
 
 # Remove reference tags and non-text tags (discarding their content)
 pref     = re.compile(r"<ref\b[^>]*/>|<ref\b[^>]*>.*?</ref>", re.IGNORECASE | re.DOTALL)
-pdroptag = re.compile(r"<(gallery|math)\b[^>]*>.*?</\1>", re.IGNORECASE | re.DOTALL)
+# timeline is EasyTimeline extension syntax (not Wikitext) whose content would
+# pass through as plain text, so remove it with its content like gallery/math.
+pdroptag = re.compile(r"<(gallery|math|timeline)\b[^>]*>.*?</\1>", re.IGNORECASE | re.DOTALL)
 # Remove presentational tags (keeping their content, regardless of tag name)
 pkeeptag = re.compile(r"</?[a-zA-Z][^>]*>")
 pbr      = re.compile(r"<br\s*/?>", re.IGNORECASE)
 # Remove category links (metadata, not body text)
 pcategory = re.compile(r"\[\[(?:Kategorio|Category):[^\]]*\]\]", re.IGNORECASE)
+# Remove interlanguage links (e.g. [[tr:İsmin hâlleri#...]]). They can be told apart from
+# [[File:...]] etc. (which start with an uppercase letter) because the language code is 2-3 lowercase letters (+ region subtag).
+pinterlang = re.compile(r"\[\[[a-z]{2,3}(?:-[a-z]+)*:[^\]]*\]\]")
 ptable    = re.compile(r"\{\|.*?\|\}", re.DOTALL)
 # Remnants of unresolved templates that replace() could not resolve (magic words, etc.)
 punresolved   = re.compile(r"\{\{[^{}]*\}\}")
@@ -194,14 +199,19 @@ def strip(templates, text):
     text = pref.sub("", text)
     text = pdroptag.sub("", text)
 
-    # Remove category links
+    # Remove category links and interlanguage links
     text = pcategory.sub("", text)
+    text = pinterlang.sub("", text)
 
-    # Simple removal of tables
+    # Simple removal of tables (those present before template expansion)
     text = ptable.sub("", text)
 
     # Resolve comments, templates, and internal links
     text = replace(templates, text)
+
+    # Tables generated only as a result of template expansion ({{Maxim granda urbi|...}} etc.)
+    # do not exist before expansion, so remove tables again after expansion.
+    text = ptable.sub("", text)
 
     # Remove remnants of unresolved templates (built-in magic words, etc.)
     while True:
