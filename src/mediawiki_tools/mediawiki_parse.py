@@ -81,6 +81,7 @@ def entity(s):
     return (s.replace("&quot;", '"')
              .replace("&lt;", "<")
              .replace("&gt;", ">")
+             .replace("&nbsp;", " ")
              .replace("&amp;", "&")
              .replace("&#039;", "'"))
 
@@ -90,29 +91,79 @@ def removens(t):
 
 pcomment = re.compile("<!--.*?-->")
 pbracket = re.compile("{{{.+?}}}")
+pparam   = re.compile(r"\{\{\{\s*([^{}|]+?)\s*(?:\|([^{}]*))?\}\}\}")
 plink    = re.compile(r"\[\[(.+?)\]\]")
 
-def replace(templates, s):
+def substitute_params(body, args):
+    """Replace {{{name}}} / {{{name|default}}} / {{{1}}} in a template body with the actual arguments.
+
+    To handle nesting where the default value is itself another parameter reference,
+    such as {{{a|{{{b}}}}}}, repeat the substitution until nothing changes (a fixed point).
+    """
+    positional = [a for a in args if "=" not in a]
+    named = dict(a.split("=", 1) for a in args if "=" in a)
+    def rep(m):
+        key = m[1]
+        if key in named:
+            return named[key]
+        if key.isdigit() and 0 < int(key) <= len(positional):
+            return positional[int(key) - 1]
+        return m[2] if m[2] is not None else ""
+    while True:
+        new_body = pparam.sub(rep, body)
+        if new_body == body:
+            return new_body
+        body = new_body
+
+def replace(templates, s, depth=None):
+    """Resolve templates and internal links.
+
+    depth: maximum nesting depth of template expansion (None for unlimited).
+    A parameter for experimenting with and investigating the expansion of recursively
+    nested templates (e.g. coordinate-label templates on map images) by limiting the depth.
+    Once the limit is reached, templates are treated as if unresolved (the last pipe
+    segment if there are parameters, otherwise left as-is).
+    """
     s = pcomment.sub("", s)
     s = pbracket.sub("", s)
     while (m := plink.search(s)):
         s = s[:m.start()] + m[1].split("|")[-1] + s[m.end():]
+    expandable = depth is None or depth > 0
+    next_depth = None if depth is None else depth - 1
+
     def f(s):
-        start = s.find("{{")
-        if start < 0: return s
-        s2 = f(s[start + 2:])
-        end = s2.find("}}")
-        if end < 0:
-            return s[:start + 2] + s2
-        s3 = s2[:end].split("|")
-        if len(s3) > 1:
-            s4 = s3[-1]
-        else:
-            t = templates.get(s3[0], None)
-            if t:
-                s4 = replace(templates, t)
+        # Match {{ }} in a single pass with a stack (resolved from the inside out).
+        # The old implementation "processed the whole remainder with f() and then fed part of it to f() again",
+        # reprocessing the same range many times over, so merely adding sibling unresolved templates
+        # made the number of calls grow exponentially (e.g. 0.5 s for 20, timeout for 40).
+        out = ""
+        stack = []  # start positions of unmatched "{{" (indices into out)
+        i, n = 0, len(s)
+        while i < n:
+            two = s[i:i + 2]
+            if two == "{{":
+                stack.append(len(out))
+                out += "{{"
+                i += 2
+            elif two == "}}" and stack:
+                start = stack.pop()
+                inner = out[start + 2:]
+                s3 = inner.split("|")
+                if len(s3) > 1:
+                    t = templates.get(s3[0].strip(), None) if expandable else None
+                    if t:
+                        out = out[:start] + replace(templates, substitute_params(t, s3[1:]), next_depth)
+                    else:
+                        out = out[:start] + s3[-1]
+                else:
+                    t = templates.get(s3[0], None) if expandable else None
+                    if t:
+                        out = out[:start] + replace(templates, t, next_depth)
+                    else:
+                        out += "}}"  # leave unresolved templates as "{{...}}"
+                i += 2
             else:
-                start += 2
-                s4 = s2[:end + 2]
-        return s[:start] + s4 + f(s2[end + 2:])
+                out += s[i]
+                i += 1
+        return out
     return f(s)

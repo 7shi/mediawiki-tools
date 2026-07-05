@@ -1,13 +1,6 @@
-import bz2, functools, getopt, io, os, sqlite3, sys, xml.etree.ElementTree as ET
+import argparse, bz2, functools, io, os, signal, sqlite3, sys, xml.etree.ElementTree as ET
 
-options = "o:xi"
-def usage():
-    print("[usage] %s [-o file] [-x] [-i] db (-s | title)" % sys.argv[0])
-    print("    -o output to file")
-    print("    -x XML <page>")
-    print("    -s XML <siteinfo>")
-    print("    -i search by id")
-    exit(1)
+from mediawiki_tools import mediawiki_parse
 
 class DB:
     def __init__(self, db):
@@ -94,31 +87,50 @@ def to_xml(elem):
         return f.getvalue().decode(encoding="utf-8")
 
 if __name__ == "__main__":
-    index = None
-    xml = False
-    try:
-        opts, [f, title] = getopt.getopt(sys.argv[1:], options)
-    except Exception as e:
-        print(e)
-        usage()
-    output = None
-    idmode = False
-    for opt, optarg in opts:
-        if   opt == "-o": output = optarg
-        elif opt == "-x": xml    = True
-        elif opt == "-i": idmode = True
-    db = DB(f)
-    if title == "-s":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("db")
+    parser.add_argument("title", nargs="?", help="page title (or id with -i)")
+    parser.add_argument("-o", dest="output", metavar="file", help="output to file")
+    parser.add_argument("-x", dest="xml", action="store_true", help="XML <page>")
+    parser.add_argument("-s", dest="siteinfo", action="store_true", help="XML <siteinfo>")
+    parser.add_argument("-i", dest="idmode", action="store_true", help="search by id")
+    parser.add_argument("-e", dest="expand", action="store_true",
+                         help="expand templates/links via mediawiki_parse.replace")
+    parser.add_argument("-d", dest="depth", type=int, metavar="N",
+                         help="template expansion depth limit (with -e; default: unlimited)")
+    parser.add_argument("-t", dest="timeout", type=float, metavar="SEC",
+                         help="abort (with -e) if expansion takes longer than SEC seconds")
+    args = parser.parse_args()
+    if not args.siteinfo and args.title is None:
+        parser.error("title required unless -s is given")
+
+    db = DB(args.db)
+    if args.siteinfo:
         text = to_xml(db.pages(0))
     else:
-        page = db[int(title) if idmode else title]
+        page = db[int(args.title) if args.idmode else args.title]
         if not page:
-            print("page not found:", title)
+            print("page not found:", args.title)
             exit(1)
-        text = to_xml(page.xml) if xml else page.text
+        text = to_xml(page.xml) if args.xml else page.text
+        if args.expand:
+            templates = dict(db.cur.execute("SELECT title, include FROM templates").fetchall())
+            if args.timeout:
+                def on_timeout(signum, frame):
+                    raise TimeoutError(f"expansion exceeded {args.timeout}s")
+                signal.signal(signal.SIGALRM, on_timeout)
+                signal.setitimer(signal.ITIMER_REAL, args.timeout)
+            try:
+                text = mediawiki_parse.replace(templates, mediawiki_parse.entity(text), args.depth)
+            except TimeoutError as e:
+                print(e, file=sys.stderr)
+                exit(1)
+            finally:
+                if args.timeout:
+                    signal.setitimer(signal.ITIMER_REAL, 0)
     if text and not text.endswith("\n"): text += "\n"
-    if output:
-        with open(output, "w", encoding="utf-8") as f:
+    if args.output:
+        with open(args.output, "w", encoding="utf-8") as f:
             f.write(text)
     else:
         sys.stdout.write(text)
