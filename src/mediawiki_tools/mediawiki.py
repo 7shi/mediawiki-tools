@@ -1,6 +1,6 @@
 import argparse, bz2, functools, html, io, os, signal, sqlite3, sys, xml.etree.ElementTree as ET
 
-from mediawiki_tools import mediawiki_parse
+from . import mediawiki_parse
 
 class DB:
     def __init__(self, db):
@@ -91,8 +91,11 @@ def to_xml(elem):
         tree.write(f, encoding="utf-8")
         return f.getvalue().decode(encoding="utf-8")
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
+HELP = "look up a page from a seek index (see its own -h)"
+
+def build_parser(add_help=True):
+    parser = argparse.ArgumentParser(
+        prog="mediawiki-tools mediawiki", description=HELP, add_help=add_help)
     parser.add_argument("db")
     parser.add_argument("title", nargs="?", help="page title (or id with -i)")
     parser.add_argument("-o", dest="output", metavar="file", help="output to file")
@@ -106,9 +109,12 @@ if __name__ == "__main__":
                         help="expand templates/links and strip markup down to plain text")
     parser.add_argument("-t", dest="timeout", type=float, metavar="SEC",
                          help="abort if expansion takes longer than SEC seconds")
-    args = parser.parse_args()
+    return parser
+
+def run(args):
     if not args.siteinfo and args.title is None:
-        parser.error("title required unless -s is given")
+        sys.stderr.write("mediawiki: error: title required unless -s is given\n")
+        exit(2)
 
     db = DB(args.db)
     if args.siteinfo:
@@ -141,3 +147,9 @@ if __name__ == "__main__":
             f.write(text)
     else:
         sys.stdout.write(text)
+
+def main(argv):
+    run(build_parser().parse_args(argv))
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

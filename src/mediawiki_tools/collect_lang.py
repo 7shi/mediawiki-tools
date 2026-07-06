@@ -1,4 +1,14 @@
-import mediawiki_parse, bz2, io, re, xml.etree.ElementTree as ET
+import argparse, bz2, io, re, sys, xml.etree.ElementTree as ET
+from . import mediawiki_parse
+
+HELP = "collect Wiktionary language sections"
+
+def build_parser(add_help=True):
+    parser = argparse.ArgumentParser(
+        prog="mediawiki-tools collect-lang", description=HELP, add_help=add_help)
+    parser.add_argument("db")
+    parser.add_argument("langs", nargs="+", metavar="Language")
+    return parser
 
 def langtext(args):
     langs, names, target, pos, length = args
@@ -15,15 +25,10 @@ def langtext(args):
                 result[l].append((title, "".join(text2).strip()))
     return result
 
-if __name__ == "__main__":
-    import concurrent.futures, sqlite3, sys
+def run(args):
+    import concurrent.futures, sqlite3
 
-    try:
-        db, *langs = sys.argv[1:]
-        if not langs: raise Exception
-    except:
-        sys.stderr.write(f"usage: {sys.argv[0]} db Language ...\n")
-        exit(1)
+    db, langs = args.db, args.langs
 
     with open(db, "rb") as f: pass
     with sqlite3.connect(db) as conn:
@@ -92,3 +97,9 @@ if __name__ == "__main__":
             for i, (_, (title, text)) in enumerate(ld):
                 if i > 0: f.write("\n")
                 f.write(f"<!-- <title>{title}</title> -->\n\n{text}\n")
+
+def main(argv):
+    run(build_parser().parse_args(argv))
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

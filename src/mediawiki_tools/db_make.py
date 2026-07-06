@@ -1,5 +1,14 @@
-from mediawiki_parse import *
-import bz2, html, re
+import argparse, bz2, html, re, sys
+from .mediawiki_parse import *
+from . import mediawiki_parse
+
+HELP = "build a seek index from a multistream dump"
+
+def build_parser(add_help=True):
+    parser = argparse.ArgumentParser(
+        prog="mediawiki-tools db-make", description=HELP, add_help=add_help)
+    parser.add_argument("target", metavar="multistream.xml.bz2")
+    return parser
 
 def getstreams(target):
     size = 1024 * 1024  # 1MB
@@ -66,21 +75,17 @@ def getlangs(arg):
                     idlang.append((id, lang))
     return pages, idlang, langdata, templates, redirects
 
-if __name__ == "__main__":
-    import concurrent.futures, os, sys, xml.etree.ElementTree as ET
+def run(args):
+    import concurrent.futures, os, xml.etree.ElementTree as ET
 
-    try:
-        target = sys.argv[1]
-    except:
-        sys.stderr.write(f"usage: {sys.argv[0]} multistream.xml.bz2\n")
-        exit(1)
+    target = args.target
 
     spos       = 0
     targetlen  = os.path.getsize(target)
     streams    = []
     namespaces = {}
     def f(g):
-        global spos
+        nonlocal spos
         for sid, slen, data in g:
             streams.append((sid, spos, slen))
             spos += slen
@@ -121,12 +126,12 @@ if __name__ == "__main__":
                     templates[removens(title)] = t
 
     sys.stderr.write("reading language codes...\n")
-    langcode = {}
+    langcode_map = {}
     templates2 = templates.copy()
     def addlangcode(page):
         if page in langdata:
             ld = langdata[page]
-            langcode.update(ld)
+            langcode_map.update(ld)
             for code, name in ld.items():
                 if not code in templates2:
                     templates2[code] = name
@@ -141,10 +146,6 @@ if __name__ == "__main__":
     langname = []
     langids  = {}
     aliases  = {}
-    pcomment = re.compile("<!--.*?-->")
-    pbracket = re.compile("{{{(.+?)}}}")
-    ptempl   = re.compile("{{(.+?)}}")
-    plink    = re.compile(r"\[\[(.+?)\]\]")
     prev     = 0
     lids     = set()
     for id, lang in idls:
@@ -188,8 +189,14 @@ if __name__ == "__main__":
             for no, name in enumerate(names):
                 f.write(f"{lid + 1}\t{no}\t{name}\n")
     with open("db-langcode.tsv", "w", encoding="utf-8") as f:
-        for code, name in langcode.items():
+        for code, name in langcode_map.items():
             f.write(f"{code}\t{name}\n")
     with open("db-templates.tsv", "w", encoding="utf-8") as f:
         for title, include in templates.items():
             f.write(f"{title}\t{include}\n")
+
+def main(argv):
+    run(build_parser().parse_args(argv))
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

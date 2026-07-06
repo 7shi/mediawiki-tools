@@ -45,7 +45,7 @@ Because Wiktionary is a "multilingual dictionary", a single page mixes entries f
 
 ### ① Splitting into sections by `==Language==`
 Wiktionary entries are divided by language at the top-level headings (level-2 headings such as `==English==` or `==Japanese==`).
-*   **Extracting a specific language's sections (`collect-lang.py`):** 
+*   **Extracting a specific language's sections (`uv run mediawiki-tools collect-lang`):** 
     By extracting only the sections of a specific language (e.g. `English`) from the whole dump into a text file with boundary comments (`English.txt`), the data can be shrunk to 1/10 of the size or less.
 *   **Heading-split API (`splittext`):** 
     Use `splittext` in `mediawiki_parse.py` to split an iterator of lines into per-language sections for processing.
@@ -56,7 +56,7 @@ Parts of speech and inflected forms are written in language-specific "headword t
 *   `mediawiki_parse.replace()` recursively removes/expands wiki markup (comments, variable brackets, internal-link brackets, etc.), normalizing it to plain text and dropping noise.
 
 ### ③ Handling the Appendix / Reconstruction namespaces
-Proto-languages (reconstructed words) and some constructed languages are placed not in ordinary pages but in special namespaces starting with `Appendix:` or `Reconstruction:`. These are extracted with `collect-title.py`, which matches titles against a regular expression.
+Proto-languages (reconstructed words) and some constructed languages are placed not in ordinary pages but in special namespaces starting with `Appendix:` or `Reconstruction:`. These are extracted with `uv run mediawiki-tools collect-title`, which matches titles against a regular expression.
 
 ---
 
