@@ -41,6 +41,27 @@ def langcode(text):
                 ret[m1[1]] = m2[1]
     return ret
 
+def langcode_fr(text):
+    """Extract the language code → canonical name mapping from frwiktionary's
+    `Module:langues/data` (a Lua data table). `{{#invoke:...}}` cannot be resolved because Lua cannot
+    be executed (see wiktionary.md), so the data table itself is parsed directly with regular expressions.
+
+    Entries come in only two forms:
+      l['io'] = { name = 'ido', ... }       -- name definition
+      l['aar'] = aliasOf('aa')              -- alias (aliasOf just returns a copy of the target)
+    """
+    pattern_name  = re.compile(r"l\['(.+?)'\]\s*=\s*\{\s*name\s*=\s*'(.+?)'")
+    pattern_alias = re.compile(r"l\['(.+?)'\]\s*=\s*aliasOf\('(.+?)'\)")
+    ret, aliases = {}, {}
+    while (line := html.unescape(next(text, ""))):
+        if (m := pattern_name.match(line)):
+            ret[m[1]] = m[2]
+        elif (m := pattern_alias.match(line)):
+            aliases[m[1]] = m[2]
+    for code, target in aliases.items():
+        ret[code] = ret.get(target, target)
+    return ret
+
 NS_MAIN     =   0
 NS_TEMPLATE =  10
 NS_MODULE   = 828
@@ -65,6 +86,8 @@ def getlangs(arg):
             templates[removens(title)] = t
         elif ns == NS_MODULE and title.find(":languages/data") > 0:
             langdata[title] = langcode(text)
+        elif ns == NS_MODULE and title.endswith(":langues/data"):
+            langdata[title] = langcode_fr(text)
         if ns != NS_MAIN: continue
         langs = set()
         for line in text:
@@ -141,6 +164,15 @@ def run(args):
         addlangcode(f"{module}:languages/data3/{chr(i)}")
     addlangcode(f"{module}:languages/datax")
 
+    # In frwiktionary the body of {{langue|io}} is a Lua call only and cannot be resolved (see
+    # wiktionary.md), so instead of template substitution, the code → canonical name table of
+    # `Module:langues/data` is applied after heading resolution. `replace()` gets as far as the code itself ("io")
+    # via {{{1}}} expansion, and the conversion to the canonical name ("ido") is done with frdata.
+    frdata = langdata.get(f"{module}:langues/data")
+    if frdata:
+        langcode_map.update(frdata)
+        templates2["langue"] = "{{{1}}}"
+
     sys.stderr.write("checking language names...\n")
     idlang   = []
     langname = []
@@ -152,6 +184,8 @@ def run(args):
         lid = aliases.get(lang, 0)
         if lid == 0:
             lang2 = replace(templates2, lang)
+            if frdata:
+                lang2 = frdata.get(lang2, lang2)
             if lang2 in langids:
                 lid = langids[lang2]
             else:

@@ -64,3 +64,18 @@ SELECT no, name FROM langname WHERE lid=121;
 - **Why frwiktionary fails**: not a difference in module naming conventions (`Module:languages/data*` vs `Module:langues`), but because the heading template `{{langue|xx}}` is **implemented solely through a Lua module call** and `db_make.py` cannot execute Lua, so whatever language code is passed, the result collapses to the same empty string.
 - **Why en/io/eo succeed**: not because of any special handling in `mediawiki_tools`, but simply because these three Ido headings happened to be written as "plain heading text" or "a simple fixed-string template without Lua", so the existing simple template substitution logic resolved them by chance. eowiktionary also has a separate heading convention using a Lua template, like `domo`, which fails to resolve in the same way, but it does not affect the range of Ido headword extraction.
 - **Next steps**: to include frwiktionary in the `known_words.txt` pipeline, `mediawiki_tools` needs to support simplified evaluation of `{{#invoke:...}}` calls (or direct parsing of the Lua data table `Module:langues/data`). For now, only downloading and indexing `frwiktionary.db` has been done, and extraction by `collect-lang` is deferred.
+
+## Resolution: direct parsing of `Module:langues/data` (without building a Lua runtime)
+
+Of the two options listed under "Next steps" above, the latter (direct parsing of the Lua data table) was adopted.
+
+Checking the actual processing of the Lua module chain (`Modèle:langue` → `Module:section langue` → `Module:langues` → `Module:langues/data`) in the source of `Module:section langue` showed that it is **display-only processing** such as generating portal links, adding categories, and formatting HTML `<span>`s; the only essential part needed for extraction is the regular data table in `Module:langues/data` (7,175 of 7,205 lines match, confirmed on real data). Entries come in only two forms:
+
+```lua
+l['io'] = { name = 'ido', hasPronunciationAppendix = true, wiktionaryExists = true }  -- name definition
+l['aar'] = aliasOf('aa')                                                              -- alias (just returns a copy of the target)
+```
+
+Executing Lua would require reproducing Scribunto's `mw` API (including page-existence queries such as `mw.title.new(...).exists`), a cost disproportionate to what it would gain. Scribunto itself is also GPL, so porting it or depending on it fits poorly with this project's licensing policy (no GPL tools).
+
+`mediawiki_tools/db_make.py` already had `langcode()`, which parses the enwiktionary Lua data table `Module:languages/data*` with regular expressions, and `langcode_fr()` was added using the same technique for fr (checking the real data also confirmed that there are no chained `aliasOf` references, so one level of resolution suffices). In the heading-resolution loop of db_make.py, `{{langue|xx}}` is first resolved to the code itself (`io`) by `{{{1}}}` expansion, and then the result of `langcode_fr()` (`io`→`ido`) is applied. As a result, frwiktionary's Ido headings now resolve to their own lid, and extraction by `collect-lang` became possible (implementation in `mediawiki_tools/db_make.py`, tests in `tests/test_mediawiki_db_make.py`, Ido pipeline integration in [ido/PLAN.md](ido/PLAN.md) and [ido/README.md](ido/README.md)).
