@@ -37,7 +37,10 @@ To download and develop the project (the `Makefile` for dumps and DBs is part of
 git clone https://github.com/7shi/mediawiki-tools.git
 cd mediawiki-tools
 uv sync
+uv run pytest     # tests on synthetic data (no dump needed)
 ```
+
+Changes are recorded in [CHANGELOG.md](CHANGELOG.md).
 
 ## Usage
 
@@ -50,7 +53,7 @@ The CLI is `mediawiki-tools <COMMAND>` (`uv run mediawiki-tools <COMMAND>` insid
 | `collect-lang` | Extract the sections of given languages from a Wiktionary DB into `<Language>.txt` (`--etymology`: only the Etymology sections, into `<Language>.etymology.txt`; `-o DIR`: output directory) |
 | `collect-title` | Extract pages whose titles match a regular expression |
 | `search-title` | Aggregate title prefixes; with terms, search titles ignoring diacritics, case, `·` and hyphens (`-l LANGUAGE` before the DB restricts to a heading or a prefix such as `Reconstruction:Proto-Celtic`) |
-| `mediawiki` | Look up a page by title or ID (raw text, XML, or stripped markup) |
+| `mediawiki` | Look up a page by title or ID (`-i`): text with templates and links expanded by default, `--raw` as is, `--strip` as plain text, `-x` as XML |
 
 ## Where dumps and DBs live
 
@@ -58,7 +61,7 @@ Dumps and DBs are shared by multiple projects, so they are kept in a common data
 
 ```
 <data>/downloads/<wiki>-<date>-pages-articles-multistream.xml.bz2
-<data>/db/<wiki>/<wiki>.db      intermediate TSVs (db-*.tsv) and collect-lang output go in the same directory
+<data>/db/<wiki>/<wiki>.db      with its intermediate TSVs (db-*.tsv); a usual place for collect-lang output (`-o`)
 <data>/cache/<wiki>-<date>/     files derived from one dump (e.g. <Language>.etymology.txt); a new dump gets a new directory
 ```
 
@@ -109,6 +112,7 @@ print(idx.get("cor", r.langs.varieties("la")))      # {'courage': 'der', 'cœur'
 
 ## Documents
 
+- [CHANGELOG.md](CHANGELOG.md): changes since the import from wiktionary-tools
 - [docs/wiktionary.md](docs/wiktionary.md): investigation of Wiktionary language-heading resolution (frwiktionary's `{{langue|xx}}` and direct parsing of `Module:langues/data`)
 - [src/mediawiki_tools/time.md](src/mediawiki_tools/time.md): processing-time records (from the wiktionary-tools era)
 
@@ -212,12 +216,19 @@ page = db["Apple"]  # or db[12345]
 ```python
 from mediawiki_tools import mediawiki_parse as mp
 
-# 1. Recursively remove wiki markup and templates
-clean_text = mp.replace(templates={}, s=raw_text)
+import html
+templates = db.templates()             # template bodies from the DB ({} leaves templates unexpanded)
+text = html.unescape(page.text)        # decode HTML entities (&amp; -> & etc.)
 
-# 2. Decode HTML entities (&amp; -> & etc.)
-decoded = mp.entity(raw_text)
+# 1. Resolve comments, templates and internal links
+expanded = mp.replace(templates, text)
 
-# 3. Remove the namespace prefix (Template: etc.) from a title
+# 2. Plain text: also drops tables, references, categories, headings, bold/italic and list markers
+plain = mp.strip(templates, text)
+
+# 3. Split at | outside nested {{...}} / [[...]]
+args = mp.split_toplevel("Foo|[[Page|Text]]|{{bar|baz}}")  # -> ['Foo', '[[Page|Text]]', '{{bar|baz}}']
+
+# 4. Remove the namespace prefix (Template: etc.) from a title
 title = mp.removens("Template:en-verb")  # -> "en-verb"
 ```
