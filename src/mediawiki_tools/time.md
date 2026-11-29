@@ -1,3 +1,5 @@
+Timings recorded in wiktionary-tools with the 2020-05-01 enwiktionary dump, when the commands were standalone scripts (`db-make.py` is now `mediawiki-tools db-make`).
+
 # create DB
 
 ```

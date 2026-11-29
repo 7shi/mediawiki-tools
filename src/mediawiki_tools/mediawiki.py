@@ -7,7 +7,7 @@ class DB:
         with open(db, "rb") as f: pass
         self.conn   = sqlite3.connect(db)
         self.cur    = self.conn.cursor()
-        self.target = self.setting("target")
+        self.target = mediawiki_parse.resolve_target(db, self.setting("target"))
         self.ns     = {}
         self.max    = self.cur.execute("SELECT MAX(id ) FROM pages  ").fetchone()[0]
         self.bmax   = self.cur.execute("SELECT MAX(sid) FROM streams").fetchone()[0] - 1

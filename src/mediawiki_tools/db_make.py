@@ -204,7 +204,8 @@ def run(args):
 
     sys.stderr.write("writing DB files...\n")
     with open("db-settings.tsv", "w", encoding="utf-8") as f:
-        f.write(f"target\t{target}\n")
+        # The DB is created in the current directory, so store the path relative to it (the DB and the dump can be moved together)
+        f.write(f"target\t{os.path.relpath(target)}\n")
     with open("db-streams.tsv", "w", encoding="utf-8") as f:
         for sid, spos, slen in streams:
             f.write(f"{sid}\t{spos}\t{slen}\n")

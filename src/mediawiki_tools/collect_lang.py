@@ -47,7 +47,7 @@ def run(args):
             sys.stderr.write(f"not found: {', '.join(notfound)}\n")
             exit(1)
 
-        target = cur.execute("SELECT value FROM settings WHERE key = 'target'").fetchone()[0]
+        target = mediawiki_parse.resolve_target(args.db, cur.execute("SELECT value FROM settings WHERE key = 'target'").fetchone()[0])
 
         sql = """
             SELECT %%s FROM streams

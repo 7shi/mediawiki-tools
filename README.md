@@ -1,8 +1,76 @@
-# Wiktionary & Wikipedia Tools (practical toolset)
+# mediawiki-tools
 
-This directory contains practical scripts for efficiently parsing, extracting, and investigating Wikipedia and Wiktionary dump data (multistream-compressed XML files), together with a library (modules) for using them from programs.
+Tools for efficiently parsing, extracting, and investigating Wikipedia and Wiktionary dump data (multistream-compressed XML files), and a library for using them from programs. Licensed under CC0 ([LICENSE](LICENSE)).
+
+## Origin
+
+This package is the Python successor of [`python/tools`](https://github.com/7shi/wiktionary-tools/tree/master/python/tools) in [wiktionary-tools](https://github.com/7shi/wiktionary-tools). The standalone scripts there (`db-make.py`, `collect-lang.py`, `mediawiki.py`, ...) were turned into an installable package with a single `mediawiki-tools` CLI, a shared data directory for dumps and DBs, and tests.
+
+## Usage
+
+Other projects add it as a uv path dependency (e.g. in `pyproject.toml`).
+
+```toml
+[project]
+dependencies = ["mediawiki-tools"]
+
+[tool.uv.sources]
+mediawiki-tools = { path = "../../repos/mediawiki-tools", editable = true }
+```
+
+The CLI is `uv run mediawiki-tools <COMMAND>`; `--help` on each command shows its options.
+
+| Command | Purpose |
+|---|---|
+| `db-make` | Build the seek index (intermediate TSVs) from a multistream dump; load them with `sqlite3 <wiki>.db ".read db.sql"` |
+| `db-template` | Dump the index tables of a DB (smoke test) |
+| `collect-lang` | Extract the sections of given languages from a Wiktionary DB into `<Language>.txt` |
+| `collect-title` | Extract pages whose titles match a regular expression |
+| `search-title` | Aggregate title prefixes |
+| `mediawiki` | Look up a page by title or ID (raw text, XML, or stripped markup) |
+
+## Where dumps and DBs live
+
+Dumps and DBs are shared by multiple projects, so they are kept in a common data directory: `MEDIAWIKI_TOOLS_DATA` if the environment variable is set, otherwise `~/.local/share/mediawiki-tools`.
+
+```
+<data>/downloads/<wiki>-<date>-pages-articles-multistream.xml.bz2
+<data>/db/<wiki>/<wiki>.db      intermediate TSVs (db-*.tsv) and collect-lang output go in the same directory
+```
+
+From code, look them up with `mediawiki_tools.paths`.
+
+```python
+from mediawiki_tools.paths import open_db, db_path, data_dir
+db = open_db("enwiktionary")
+print(db["heart"].text)
+```
+
+A DB stores the dump path (`target` in the `settings` table) relative to the DB file, so the whole data directory can be moved (absolute paths are also accepted).
+
+### Downloading and building (`Makefile`)
+
+Wikimedia dumps are published per date directory, and the fixed name `latest` does not tell which revision was fetched, so the `Makefile` tracks each wiki's date in a `*_DATE` variable (the default is the value last checked).
+
+```bash
+make dump-dates   # show each wiki's latest completed run date (as *_DATE=<date>)
+make download     # fetch dumps into <data>/downloads
+make db           # build <data>/db/<wiki>/<wiki>.db
+make download ENWIKTIONARY_DATE=20260601   # to override a date
+```
+
+The top-level date listing at `https://dumps.wikimedia.org/<wiki>/` includes runs still in progress (incomplete), so mechanically taking the largest date can point to a file that does not exist. `dump-dates` is safe because it reads the date from `rss.xml` under `latest/`, which always points to the most recent completed run. Update `*_DATE ?=` in the `Makefile` with the displayed values, or override them on the command line. The target wikis are listed in `DUMP_WIKIS`.
+
+## Documents
+
+- [docs/wiktionary.md](docs/wiktionary.md): investigation of Wiktionary language-heading resolution (frwiktionary's `{{langue|xx}}` and direct parsing of `Module:langues/data`)
+- [src/mediawiki_tools/time.md](src/mediawiki_tools/time.md): processing-time records (from the wiktionary-tools era)
 
 ---
+
+# Background
+
+The sections below are carried over from wiktionary-tools and explain the design.
 
 ## 1. Common design and know-how for wiki dumps
 
@@ -15,7 +83,7 @@ Among the officially distributed dumps, `pages-articles-multistream.xml.bz2` is 
 *   **Encapsulation in `mediawiki.py`:** 
     This common sequence of "index lookup → seek → partial decompression → XML parsing" is entirely hidden in the `DB` class of `mediawiki.py`. Users can load any page with a simple API like the following.
     ```python
-    from mediawiki import DB
+    from mediawiki_tools.mediawiki import DB
     db = DB("enwiktionary.db")  # or jawiki.db
     page = db["Apple"]  # seek & decompression happen automatically
     print(page.text)
@@ -81,7 +149,7 @@ The main APIs for use as a library from programs.
 
 ### `mediawiki.py` (index & seek decompression)
 ```python
-from mediawiki import DB
+from mediawiki_tools.mediawiki import DB
 db = DB("enwiktionary.db")  # specify the DB file
 
 # Get a page object (by title or ID)
@@ -96,7 +164,7 @@ page = db["Apple"]  # or db[12345]
 
 ### `mediawiki_parse.py` (parsing & cleanup)
 ```python
-import mediawiki_parse as mp
+from mediawiki_tools import mediawiki_parse as mp
 
 # 1. Recursively remove wiki markup and templates
 clean_text = mp.replace(templates={}, s=raw_text)

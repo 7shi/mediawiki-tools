@@ -1,10 +1,15 @@
 import html, io, re, sqlite3, xml.etree.ElementTree as ET
 
+def resolve_target(db, target):
+    """Resolve the settings target (the dump path). A relative path is relative to the DB file's directory"""
+    import os
+    return target if os.path.isabs(target) else os.path.join(os.path.dirname(os.path.abspath(db)), target)
+
 def target_spos_slen(db):
     with open(db, "rb") as f: pass
     with sqlite3.connect(db) as conn:
         cur = conn.cursor()
-        target = cur.execute("SELECT value FROM settings WHERE key = 'target'").fetchone()[0]
+        target = resolve_target(db, cur.execute("SELECT value FROM settings WHERE key = 'target'").fetchone()[0])
         spos, slen = [], []
         for r in cur.execute("SELECT sid, spos, slen FROM streams"):
             spos.append(r[1])
