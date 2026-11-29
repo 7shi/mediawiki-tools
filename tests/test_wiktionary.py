@@ -69,6 +69,8 @@ class TestTemplates:
         assert len(T.etymons(text)) == 3
         assert T.etymons("{{etymon|sa|:der|दत्<id:tooth>|:inh|ine-pro:*h₃dónts<id:tooth>}}") == [
             ("inh", "ine-pro", "*h₃dónts")]  # a colon inside a modifier is no language prefix
+        assert T.etymons("{{ety|la|:inh|itc-pro:*makros<ety:inh<ine-pro:*mh₂ḱrós<t:long>>>}}") == [
+            ("inh", "itc-pro", "*makros"), ("inh", "ine-pro", "*mh₂ḱrós")]  # nested sources
 
     def test_strip_links(self):
         assert T.strip_links("[[nuit]], [[a|b]]") == "nuit, a|b"

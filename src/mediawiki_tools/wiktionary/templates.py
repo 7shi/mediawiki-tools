@@ -117,12 +117,37 @@ def etymons(text, code=None):
         if t.name not in ETYMON or (code is not None and t.arg(1) != code): continue
         mode = ""
         for a in t.positional[1:]:
-            a = re.sub(r"<[^<>]*>", "", a)  # modifiers may hold colons too (<id:tooth>)
-            if a.startswith(":"): mode = a[1:].strip()
-            elif ":" in a:
-                c, term = a.split(":", 1)
-                out.append((mode, c.strip(), term.strip()))
+            if a.strip().startswith(":"): mode = _modifiers(a)[0].strip()[1:].strip()
+            elif ":" in _modifiers(a)[0]: _etymon_source(a, mode, out)
     return out
+
+
+def _modifiers(a):
+    """("code:term", [modifier, ...]) of an {{etymon}} argument; modifiers may nest (<ety:inh<x:y>>)."""
+    head, mods, depth, cur = "", [], 0, ""
+    for ch in a:
+        if ch == "<":
+            if depth: cur += ch
+            depth += 1
+        elif ch == ">" and depth:
+            depth -= 1
+            if depth: cur += ch
+            else: mods.append(cur); cur = ""
+        elif depth: cur += ch
+        else: head += ch
+    return head, mods
+
+
+def _etymon_source(a, mode, out):
+    """Append (mode, code, term) of `code:term<mods>` and of the sources nested in its <ety:MODE<...>> modifiers."""
+    head, mods = _modifiers(a)
+    c, term = head.split(":", 1)
+    out.append((mode, c.strip(), term.strip()))
+    for m in mods:
+        if not m.startswith("ety:"): continue
+        inner_mode, inner = _modifiers(m[4:])
+        for x in inner:
+            if ":" in _modifiers(x)[0]: _etymon_source(x, inner_mode.strip(), out)
 
 
 def kind(name):
