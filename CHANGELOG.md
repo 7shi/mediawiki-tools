@@ -25,6 +25,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `wiktionary.etymology.strip_marks()` is public (was `_strip_marks`)
 
+### Fixed
+
+- `Resolver.get` (and `wikt-entry`) finds reconstructed terms of attested languages: a term with a leading
+  `*` is looked up at `Reconstruction:<language>/<term>` as Wiktionary links it (Vulgar Latin `*corem` →
+  `Reconstruction:Latin/corem`), so descendants can be followed through such stages; `Languages.title()`
+  gives the same title
+
 ## [0.3.0] - 2026-11-29
 
 ### Added

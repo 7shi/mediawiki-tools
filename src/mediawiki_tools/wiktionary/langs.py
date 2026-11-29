@@ -89,7 +89,8 @@ class Languages:
         return code in self._reconstructed or code.endswith("-pro")
 
     def title(self, code, term):
-        """Page title for a term: `Reconstruction:<name>/<term>` for reconstructed languages."""
-        if self.is_reconstructed(code):
+        """Page title for a term: `Reconstruction:<name>/<term>` for reconstructed languages and for terms
+        with a leading `*` (reconstructed terms of attested languages, such as Vulgar Latin *corem)."""
+        if self.is_reconstructed(code) or term.startswith("*"):
             return f"Reconstruction:{self.heading(code)}/{term.lstrip('*')}"
         return term

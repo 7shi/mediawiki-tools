@@ -163,7 +163,8 @@ class Resolver:
 
     def get(self, code, term):
         """(title, text) of the entry of a term: the language section, or the whole Reconstruction page.
-        (None, None) if not found or the language is not known."""
+        Terms of reconstructed languages, and terms with a leading `*` in any language (Vulgar Latin *corem),
+        are looked up in the Reconstruction namespace. (None, None) if not found or the language is not known."""
         recon = self.known(code) and self.is_reconstructed(code)
         term = term.strip().lstrip("*") if recon else term.strip()
         term = re.sub(r"\[\[|\]\]", "", term)
@@ -180,7 +181,15 @@ class Resolver:
                     if t2 != term: t, body = self.wikt.lookup(prefix + t2, "")
             else:
                 heading = self.langs.heading(code)
-                t, body = self.wikt.lookup(term, heading)
+                if term.startswith("*"):
+                    # a reconstructed term of an attested language (Vulgar Latin *corem, Old English *wōþ)
+                    # lives at Reconstruction:<language>/<term>, as Wiktionary links it
+                    prefix = f"Reconstruction:{heading}/"
+                    for t2 in dict.fromkeys([term[1:]] + [strip_marks(term[1:], m) for m in self.STRIP_SECTION]):
+                        t, body = self.wikt.lookup(prefix + t2, "")
+                        if body: break
+                if body is None:
+                    t, body = self.wikt.lookup(term, heading)
                 if body is None:
                     for marks in self.STRIP_SECTION:
                         t, body = self.wikt.lookup(strip_marks(term, marks), heading)

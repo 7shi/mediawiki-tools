@@ -246,6 +246,15 @@ class TestResolver:
         assert r.get("la", "cōr")[0] == "cor"  # macron dropped on retry
         assert self.resolver(codes={"en"}).get("la", "cor") == (None, None)
 
+    def test_reconstructed_term_of_attested_language(self):
+        w = FakeWikt({**PAGES, "Reconstruction:Latin/corem": "==Latin==\n===Etymology===\nFrom {{m|la|cor}}.\n"})
+        r = Resolver(w, Languages(w.db))
+        assert r.get("la-vul", "*corem")[0] == "Reconstruction:Latin/corem"
+        assert r.get("la-vul", "*corēm")[0] == "Reconstruction:Latin/corem"  # macron dropped on retry
+        assert r.get("la", "cor")[0] == "cor" and r.get("la-vul", "*nihil") == (None, None)
+        assert r.langs.title("la-vul", "*corem") == "Reconstruction:Latin/corem"
+        assert r.langs.title("la", "cor") == "cor"
+
     def test_lemma(self):
         r = self.resolver()
         t, body = r.get("la", "cordis")
