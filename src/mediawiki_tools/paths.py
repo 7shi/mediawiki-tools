@@ -5,7 +5,9 @@ MEDIAWIKI_TOOLS_DATA if set, otherwise ~/.local/share/mediawiki-tools.
 
     <data>/downloads/<wiki>-<date>-pages-articles-multistream.xml.bz2
     <data>/db/<wiki>/<wiki>.db         (intermediate TSVs and collect-lang output go in the same directory)
-    <data>/cache/<wiki>-<date>/        (files derived from one dump, e.g. <Language>.etymology.txt)
+    <data>/cache/<wiki>-<date>/        (files derived from one dump, e.g. <Language>.etymology.txt,
+                                        lua/ for extracted Lua modules)
+    <data>/scribunto/<version>/lualib/ (Scribunto's Lua library for a MediaWiki version)
 
     from mediawiki_tools.paths import open_db
     db = open_db("enwiktionary")
@@ -37,6 +39,10 @@ def dump_name(wiki: str) -> str:
 def cache_dir(wiki: str) -> Path:
     """Directory for files derived from the current dump of `wiki` (a new dump gets a new directory)."""
     return data_dir() / "cache" / dump_name(wiki)
+
+def scribunto_dir() -> Path:
+    """Directory of Scribunto's Lua library, one subdirectory per MediaWiki version."""
+    return data_dir() / "scribunto"
 
 def open_db(wiki: str):
     from .mediawiki import DB

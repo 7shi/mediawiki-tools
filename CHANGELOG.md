@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `mediawiki-tools --version`, and `mediawiki_tools.__version__` read from the package metadata
+- `mediawiki_tools.scribunto`: run wiki Lua modules from the dump with lupa (bundled Lua 5.1, optional
+  `lua` extra) in a minimal Scribunto-like environment (`Scribunto.call()`, `Scribunto.invoke()`); modules are
+  extracted into `<data>/cache/<wiki>-<date>/lua/` as they are required, and Scribunto's lualib for the dump's
+  MediaWiki version is downloaded into `<data>/scribunto/<version>/`
+- `lua` command: run a module function, or `{{#invoke:}}` on a page with template arguments (`-t`)
+- `paths.scribunto_dir()`
 
 ## [0.1.0] - 2026-11-29
 

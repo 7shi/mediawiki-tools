@@ -1,7 +1,7 @@
 import argparse, sys
-from . import __version__, mediawiki, db_make, db_template, collect_title, collect_lang, search_title
+from . import __version__, mediawiki, db_make, db_template, collect_title, collect_lang, search_title, lua
 
-MODULES = [mediawiki, db_make, db_template, collect_title, collect_lang, search_title]
+MODULES = [mediawiki, db_make, db_template, collect_title, collect_lang, search_title, lua]
 COMMANDS = {m.__name__.rsplit(".", 1)[-1].replace("_", "-"): m for m in MODULES}
 
 def build_parser():
