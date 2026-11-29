@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `cache` command: `list` the caches with their sizes and whether a DB uses them, `prune` the unused ones
+  (old dumps and MediaWiki versions), `clean` all or one wiki's
 - `scribunto.module_file()`
 
 ### Changed

@@ -55,6 +55,7 @@ The CLI is `mediawiki-tools <COMMAND>` (`uv run mediawiki-tools <COMMAND>` insid
 | `collect-title` | Extract pages whose titles match a regular expression |
 | `search-title` | Aggregate title prefixes; with terms, search titles ignoring diacritics, case, `·` and hyphens (`-l LANGUAGE` before the DB restricts to a heading or a prefix such as `Reconstruction:Proto-Celtic`) |
 | `mediawiki` | Look up a page by title or ID (`-i`): text with templates and links expanded by default, `--raw` as is, `--strip` as plain text, `-x` as XML |
+| `cache` | `cache list` shows the caches (per dump and per MediaWiki version) with their sizes and whether a DB uses them; `cache prune` removes those no DB uses, `cache clean [WIKI...]` removes all (`-n`: dry run). Dumps and DBs are never touched |
 | `lua` | Run a wiki Lua module from the dump: `lua hi-translit tr हृदय` calls `export.tr`, `lua -t fer sga-IPA show fi0nd` expands `{{sga-IPA\|fi0nd}}` on the page "fer" (`--stdin` for batches, `--luajit`, `-w WIKI`; needs the `lua` extra, see below) |
 
 ## Where dumps and DBs live
@@ -67,6 +68,8 @@ Dumps and DBs are shared by multiple projects, so they are kept in a common data
 <data>/cache/<wiki>-<date>/     files derived from one dump (e.g. <Language>.etymology.txt, lua/ for Lua modules); a new dump gets a new directory
 <data>/scribunto/<version>/     Scribunto's Lua library for a MediaWiki version (lualib/)
 ```
+
+Caches (`cache/`, `scribunto/`) are rebuilt when needed. After updating a dump, `mediawiki-tools cache prune` removes the ones for old dumps and MediaWiki versions.
 
 From code, look them up with `mediawiki_tools.paths`.
 

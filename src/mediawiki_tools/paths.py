@@ -9,6 +9,8 @@ MEDIAWIKI_TOOLS_DATA if set, otherwise ~/.local/share/mediawiki-tools.
                                         lua/ for extracted Lua modules)
     <data>/scribunto/<version>/lualib/ (Scribunto's Lua library for a MediaWiki version)
 
+Caches (cache/, scribunto/) can be listed and removed with `mediawiki-tools cache`.
+
     from mediawiki_tools.paths import open_db
     db = open_db("enwiktionary")
 """
