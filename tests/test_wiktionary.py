@@ -55,6 +55,11 @@ class TestTemplates:
         text = "From {{inh|en|enm|hert}}, {{m|la|cor|t={{gloss|heart}}}}."
         assert T.flat(text) == [("inh", "en|enm|hert"), ("gloss", "heart")]
 
+    def test_walk_includes_outer_templates(self):
+        text = "* {{desc|en|quick|qq=dialectal {{m|en|wick}}}} {{see desc}}"
+        assert T.walk(text) == [("m", "en|wick"), ("desc", "en|quick|qq=dialectal \x00")]
+        assert T.walk("{{m|la|cor|t={{gloss|heart}}}}") == [("gloss", "heart"), ("m", "la|cor|t=\x00")]
+
     def test_positional_drops_named(self):
         assert T.positional("en|la|cor|t=heart| pos=n ") == ["en", "la", "cor"]
 
@@ -277,6 +282,21 @@ class TestResolver:
         r = self.resolver()
         got = r.reach("ine-pro", "*ḱḗr", 2)
         assert {("itc-pro", "kord"), ("la", "cor"), ("en", "heart")} <= got
+        assert r.reach_paths("ine-pro", "*ḱḗr", 2)[("la", "cor")] == [("ine-pro", "*ḱḗr")]
+
+    def test_reach_reads_descendant_sections_only(self):
+        w = FakeWikt({**PAGES,
+            "Reconstruction:Proto-Indo-European/ḱḗr": "===Etymology===\n* {{m|ine-pro|*kerd-}}\n"
+                "====Descendants====\n* {{desc|itc-pro|*kordx|*kord}}\n"
+                "* {{desc|en|heart|qq={{m|en|hart}}}}\n====Related terms====\n* {{l|ine-pro|*ḱerd-}}\n",
+            "Reconstruction:Proto-Italic/kord": "===Etymology===\nFrom {{inh|itc-pro|ine-pro|*ḱḗr}}; "
+                "compare {{cog|grc|καρδία}}.\n====Descendants====\n* {{desc|la|cor}}\n"})
+        r = Resolver(w, Languages(w.db))
+        paths = r.reach_paths("ine-pro", "*ḱḗr", 3)
+        assert paths[("la", "cor")] == [("ine-pro", "*ḱḗr"), ("itc-pro", "*kord")]  # the 2nd desc term
+        assert ("en", "heart") in paths  # outer template of a nested one
+        assert not {("ine-pro", "kerd-"), ("ine-pro", "ḱerd-"), ("grc", "καρδια")} & set(paths)
+        assert r.get("itc-pro", "*kō̆rd")[0] == "Reconstruction:Proto-Italic/kord"  # macrons dropped too
 
 
     def test_descendants(self):
@@ -387,8 +407,10 @@ class TestCLI:
         monkeypatch.setattr(paths, "db_path", lambda wiki: None)
         wikt_reach.main(["ine-pro", "*ḱḗr", "la:cōr", "Latin:cordis", "en:heart", "la:caput", "la:nihil"])
         assert capsys.readouterr().out.split("\n") == [
-            "✓\tla\tcōr", "✓\tla\tcordis\tlemma cor", "✓\ten\theart",
+            "✓\tla\tcōr", "✓\tla\tcordis\tlemma cor", "✓\ten\theart\tno entry",
             "✗\tla\tcaput\tetymology: no ine-pro", "✗\tla\tnihil\tno entry", ""]
+        wikt_reach.main(["-v", "ine-pro", "*ḱḗr", "la:cor"])
+        assert capsys.readouterr().out == "✓\tla\tcor\tpath: ine-pro *ḱḗr\n"
         with pytest.raises(SystemExit):
             wikt_reach.main(["ine-pro", "*ḱḗr", "cor"])
 
@@ -401,3 +423,5 @@ class TestCLI:
         assert lua.page_calls("enwiktionary", "kalnas", "lt-pron", "show") == ["{{lt-pr|kálnas}}"]
         assert lua.page_calls("enwiktionary", "kalnas", "sga-IPA", "show") == []
         assert lua.page_calls("enwiktionary", "nope", "lt-pron", "show") is None
+        assert "{{lt-pr|kálnas}}" in lua.hint("enwiktionary", "kalnas", "lt-pron", "show")
+        assert "no template" in lua.hint("enwiktionary", "kalnas", "sga-IPA", "show")

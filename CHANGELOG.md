@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `wikt-reach -v` shows, for each ✓ term, the entries whose descendant lists led to it
+  (`path: ine-pro *gʷih₃wós > gem-pro *kwikwaz > ...`); `Resolver.reach_paths()` returns these paths
+- `templates.walk()`: every template with arguments, nested ones included (outer templates with inner ones)
+
+### Changed
+
+- `Resolver.reach()` / `wikt-reach` read only the Descendants and Derived terms sections: links in
+  etymologies ({{cog}}, {{m}}) and Related terms no longer count as reached or lead to other roots
+- `wikt-reach` marks ✓ terms without an entry `no entry`
+- `lua -t` without template arguments exits with an error instead of expanding with an empty frame
+  (unless the page calls the template without arguments too)
+
+### Fixed
+
+- `Resolver.reach()` read only the inner template of nested ones (`{{desc|en|quick|qq={{m|en|wick}}}}`)
+  and only the first term of a {{desc}} with several (`{{desc|gem-pro|*kwiwaz|*kwikwaz}}`)
+- `Resolver.get()` of a reconstruction also retries without macrons and breves (Proto-Slavic *gně̄zdò)
+- `wikt-reach` notes drop the `<...>` modifiers of {{etymon}} terms
+
 ## [0.5.0] - 2026-11-30
 
 ### Added

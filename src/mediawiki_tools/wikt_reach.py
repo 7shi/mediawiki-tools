@@ -1,10 +1,13 @@
 """Check which terms a reconstruction reaches through its descendant lists (English Wiktionary): does
 Proto-Indo-European *ḱḗr reach Ancient Greek καρδία and Latin cor? The descendant lists are followed
-breadth-first ({{desc}}/{{desctree}}, and reconstructed terms on `*` lines) with `Resolver.reach`.
+breadth-first ({{desc}}/{{desctree}}, and reconstructed terms on `*` lines, in the Descendants and
+Derived terms sections) with `Resolver.reach_paths`. Cognates named in etymologies are not followed,
+so a term derived from another formation of the same root (*ǵn̥h₃sḱéti, not *ǵn̥néh₃ti) is not
+reached; check it again from the root.
 
 For a term that is not reached, its own etymology is followed back to the root language
 (`Resolver.ancestors`), which shows a different reconstruction or a one-way link."""
-import argparse, sys
+import argparse, re, sys
 
 HELP = "check whether a reconstruction's descendant lists reach given terms (English Wiktionary)"
 
@@ -14,35 +17,43 @@ def build_parser(add_help=True):
         prog="mediawiki-tools wikt-reach", description=HELP, add_help=add_help,
         epilog="examples: wikt-reach ine-pro '*ḱḗr' grc:καρδία la:cor la:cordis got:𐌷𐌰𐌹𐍂𐍄𐍉 / "
                "wikt-reach cel-pro '*kridyom' sga:cride cy:craidd / output: ✓ or ✗, LANG, TERM and a note: "
-               "the lemma an inflected form was matched by, or for ✗ the root-language terms of the "
-               "term's own etymology ('no entry' if the term has no entry)")
+               "the lemma an inflected form was matched by, 'no entry' if the term has no entry, and for ✗ "
+               "the root-language terms of the term's own etymology; with -v, the entries whose lists led to ✓")
     parser.add_argument("lang", metavar="LANG", help="language of the root, code or canonical name (ine-pro)")
     parser.add_argument("term", metavar="TERM", help="root term (a leading * is optional)")
     parser.add_argument("targets", nargs="+", metavar="LANG:TERM",
                         help="terms to check, with a language code or canonical name (grc:καρδία); "
                              "compared without diacritics and case")
     parser.add_argument("-d", "--depth", type=int, default=6, help="levels of descendant lists to follow (default: 6)")
+    parser.add_argument("-v", "--verbose", action="store_true",
+                        help="show the path of entries whose descendant lists led to each ✓ term")
     parser.add_argument("-w", "--wiki", default="enwiktionary", help="wiki of the DB (default: enwiktionary)")
     return parser
 
 
-def check(r, code, term, targets, depth=6):
+def check(r, code, term, targets, depth=6, verbose=False):
     """Yield (mark, code, term, note) for (code, term) targets; see the module docstring."""
     from .wiktionary import norm
-    reached = r.reach(code, term, depth)
+    reached = r.reach_paths(code, term, depth)
+
+    def via(key, notes):
+        if verbose: notes.append("path: " + " > ".join(f"{c} {t}" for c, t in reached[key]))
+        return "; ".join(notes)
+
     for c, t in targets:
-        if (c, norm(t)) in reached:
-            yield "✓", c, t, ""
-            continue
         title, text = r.get(c, t)
+        if (c, norm(t)) in reached:
+            yield "✓", c, t, via((c, norm(t)), [] if text else ["no entry"])
+            continue
         if text is None:
             yield "✗", c, t, "no entry"
             continue
         lt, ltext = r.lemma(c, title, text)
         if lt != title and (c, norm(lt)) in reached:
-            yield "✓", c, t, f"lemma {lt}"
+            yield "✓", c, t, via((c, norm(lt)), [f"lemma {lt}"])
             continue
-        roots = [x for cc, x in r.ancestors(c, ltext, target=code) if cc == code]
+        roots = list(dict.fromkeys(re.sub(r"<[^<>]*(?:<[^<>]*>[^<>]*)*>", "", x)
+                                   for cc, x in r.ancestors(c, ltext, target=code) if cc == code))
         note = "etymology: " + " / ".join(roots) if roots else "etymology: no " + code
         if any(norm(x) == norm(term) for x in roots): note += " (one-way link)"
         yield "✗", c, t, note
@@ -63,7 +74,7 @@ def run(args):
         c = code_of(r.langs, lang) if sep else None
         if c is None: sys.exit(f"expected LANG:TERM with a known language: {x}")
         targets.append((c, term))
-    for mark, c, t, note in check(r, code, args.term, targets, args.depth):
+    for mark, c, t, note in check(r, code, args.term, targets, args.depth, args.verbose):
         print(f"{mark}\t{c}\t{t}" + (f"\t{note}" if note else ""))
 
 

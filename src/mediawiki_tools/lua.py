@@ -42,18 +42,19 @@ def page_calls(wiki, title, module, func):
     return calls
 
 def hint(wiki, title, module, func):
-    """Warn on stderr when -t is given without template arguments: the module then sees an empty frame
-    and may fall back to a default of its own instead of the page's term."""
+    """Message for -t without template arguments, or None when the page calls the template without
+    arguments too: the module would see an empty frame and may fall back to a default of its own
+    instead of the page's term (lt-pron shows nãmas)."""
     calls = page_calls(wiki, title, module, func)
     if calls is None:
         msg = f"page not found: {title}"
     elif calls and all("|" not in c for c in calls):
-        return  # the page calls it without arguments too
+        return None  # the page calls it without arguments too
     elif calls:
         msg = f"{title} calls " + ", ".join(calls) + "; pass the arguments of the call"
     else:
         msg = f"no template on {title} invokes {module}|{func}"
-    sys.stderr.write(f"warning: no template arguments given ({msg})\n")
+    return f"no template arguments given ({msg})"
 
 def run(args):
     try:
@@ -76,7 +77,8 @@ def run(args):
 
     if not args.stdin:
         if args.title is not None and not args.args:
-            hint(args.wiki, args.title, args.module, args.func)
+            msg = hint(args.wiki, args.title, args.module, args.func)
+            if msg: sys.exit(f"error: {msg}")
         try:
             print(one(args.title, args.args))
         except ScribuntoError as e:

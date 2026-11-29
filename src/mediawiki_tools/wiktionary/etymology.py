@@ -146,7 +146,7 @@ class Resolver:
     # Combining marks tried away when a linked term is not found as written
     # (links often carry macrons/breves or accents that page titles lack).
     STRIP_SECTION = ("̄̆", "̄̆́̀̃")
-    STRIP_RECONSTRUCTED = "̀́̂̃̏̑"  # tones/accents (e.g. Proto-Slavic)
+    STRIP_RECONSTRUCTED = "̀́̂̃̏̑"  # tones/accents (e.g. Proto-Slavic), then also macrons/breves (*gně̄zdò)
 
     def __init__(self, wikt=None, langs=None, codes=None):
         self.wikt = wikt or Wiktionary()
@@ -176,8 +176,9 @@ class Resolver:
             elif recon:
                 prefix = f"Reconstruction:{self.langs.heading(code)}/"
                 t, body = self.wikt.lookup(prefix + term, "")
-                if body is None:
-                    t2 = strip_marks(term, self.STRIP_RECONSTRUCTED)
+                for marks in (self.STRIP_RECONSTRUCTED, self.STRIP_RECONSTRUCTED + "̄̆"):
+                    if body is not None: break
+                    t2 = strip_marks(term, marks)
                     if t2 != term: t, body = self.wikt.lookup(prefix + t2, "")
             else:
                 heading = self.langs.heading(code)
@@ -278,31 +279,46 @@ class Resolver:
                             for t, b, path in self.descendants(p[0], p[1], target, via, depth - 1, names)]
         return out
 
+    # Sections whose lists hold descendants (Derived terms on root pages); links elsewhere
+    # (Etymology, Related terms, See also) name cognates and relatives, not descendants.
+    DESCENDANT_SECTIONS = ("Descendants", "Derived terms")
+
     def reach(self, code, term, depth, allowed=None):
-        """Breadth-first set of (code, norm(term)) linked from an entry, following
-        {{desc}}/{{desctree}} and reconstructed terms in descendant lists (`*` lines) down to `depth`.
-        `allowed` restricts the languages followed (links of other languages are still collected)."""
-        out, seen = set(), {(code, term)}
-        frontier = [(code, term)]
+        """Set of (code, norm(term)) reached from an entry; see `reach_paths`."""
+        return set(self.reach_paths(code, term, depth, allowed))
+
+    def reach_paths(self, code, term, depth, allowed=None):
+        """{(code, norm(term)): path} of the terms linked in the descendant lists of an entry, breadth-first:
+        {{desc}}/{{desctree}} (all their terms) and reconstructed terms on `*` lines, in the Descendants and
+        Derived terms sections only, down to `depth` levels. `path` is the list of (code, term) entries
+        whose lists led to the term, starting with the entry itself. `allowed` restricts the languages
+        followed (links of other languages are still collected)."""
+        out, seen = {}, {(code, term)}
+        frontier = [(code, term, [(code, term)])]
         for d in range(depth + 1):
             nxt = []
-            for c0, t0 in frontier:
+            for c0, t0, path in frontier:
                 _, body = self.get(c0, t0)
                 if not body: continue
+                in_list = False
                 for line in body.split("\n"):
+                    m = HEADING.match(line)
+                    if m:
+                        in_list = m[2].startswith(self.DESCENDANT_SECTIONS); continue
+                    if not in_list: continue
                     desc_line = line.startswith("*")
-                    for name, args in T.flat(line):
+                    for name, args in T.walk(line):
                         name = name.strip()
                         p = T.positional(args)
-                        if name in T.LINK and len(p) >= 2: c, t = p[0], p[1]
-                        elif name in T.SOURCE and len(p) >= 3: c, t = p[1], p[2]
+                        if name in T.DESCENDANT and len(p) >= 2: c, terms = p[0], p[1:]
+                        elif name in T.LINK and len(p) >= 2: c, terms = p[0], p[1:2]
+                        elif name in T.SOURCE and len(p) >= 3: c, terms = p[1], p[2:3]
                         else: continue
-                        for tt in t.split(","):
-                            tt = tt.strip()
-                            if not tt: continue
-                            out.add((c, norm(tt)))
+                        for tt in (x.strip() for t in terms for x in t.split(",")):
+                            if not tt or T.PLACEHOLDER in tt: continue
+                            out.setdefault((c, norm(tt)), path)
                             follow = (name in T.DESCENDANT or (desc_line and self.is_reconstructed(c))) and self.known(c)
                             if follow and (allowed is None or c in allowed) and (c, tt) not in seen:
-                                seen.add((c, tt)); nxt.append((c, tt))
+                                seen.add((c, tt)); nxt.append((c, tt, path + [(c, tt)]))
             frontier = nxt
         return out

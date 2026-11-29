@@ -4,6 +4,8 @@ Two levels are provided:
 
 - `flat(text)`: innermost templates only (no `{{` or `}}` inside), as (name, argument string) pairs.
   This is fast and enough for most etymology and descendant templates.
+- `walk(text)`: every template with arguments, inner ones first and then the ones around them,
+  whose argument strings have the inner templates replaced by `PLACEHOLDER`.
 - `parse(text)`: top-level templates with nesting, as `Template` objects whose arguments
   are split without breaking at `|` inside nested templates or links.
 """
@@ -31,6 +33,24 @@ FORM_OF = re.compile(r"\{\{(?:alt sp|alt form|alternative form of|alternative sp
 def flat(text):
     """[(name, argument string)] of the innermost templates that have arguments."""
     return FLAT.findall(text)
+
+
+PLACEHOLDER = "\x00"
+BARE = re.compile(r"\{\{[^{}|]*\}\}")
+
+
+def walk(text):
+    """[(name, argument string)] of all templates with arguments, nested ones included: inner templates
+    come first and are replaced by `PLACEHOLDER` in the arguments of the ones around them
+    ({{desc|en|quick|qq={{m|en|wick}}}} -> ("m", "en|wick"), ("desc", "en|quick|qq=\\x00"))."""
+    out = []
+    while "{{" in text:
+        found = FLAT.findall(text)
+        new = BARE.sub(PLACEHOLDER, FLAT.sub(PLACEHOLDER, text))
+        out += found
+        if new == text: break
+        text = new
+    return out
 
 
 def positional(argstr):
