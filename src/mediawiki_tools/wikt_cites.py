@@ -1,6 +1,7 @@
 """List the pages of one language whose Etymology sections cite a term (English Wiktionary): which French
 words come from Latin cor, which English words from Ancient Greek καρδία, and so on. This is the reverse of
-following an entry's etymology, which page lookups alone cannot do."""
+following an entry's etymology, which page lookups alone cannot do. Without a term, every entry citing
+any term of the source language is listed (which Albanian words come from Proto-Indo-European)."""
 import argparse, sys
 
 HELP = "list one language's entries whose etymology cites a term (English Wiktionary)"
@@ -10,16 +11,17 @@ def build_parser(add_help=True):
     parser = argparse.ArgumentParser(
         prog="mediawiki-tools wikt-cites", description=HELP, add_help=add_help,
         epilog="examples: wikt-cites French la cor / wikt-cites -v Russian sla-pro '*sьrdьce' / "
-               "wikt-cites -l English grc καρδία")
+               "wikt-cites -l English grc καρδία / wikt-cites Albanian ine-pro (every entry citing it)")
     parser.add_argument("target", metavar="LANGUAGE",
                         help="language whose etymologies are searched, as a heading (French) or code (fr). "
                              "Its Etymology sections are cached per dump; the first use builds them (minutes)")
     parser.add_argument("lang", metavar="SOURCE", help="language of the cited term, code or canonical name; "
                         "its etymology-only varieties count too (la: la-vul, la-med, ...)")
-    parser.add_argument("terms", nargs="+", metavar="TERM",
-                        help="cited term (compared without diacritics, case, leading * and edge hyphens)")
-    parser.epilog += (" / output: TITLE, the citing template, and the relation of the whole etymology to "
-                      "SOURCE (inherited, borrowed, derived: {{der}} only, or -)")
+    parser.add_argument("terms", nargs="*", metavar="TERM",
+                        help="cited term (compared without diacritics, case, leading * and edge hyphens); "
+                             "without terms, every entry citing a term of SOURCE")
+    parser.epilog += (" / output: TITLE, the citing template (without terms: the cited terms), and the "
+                      "relation of the whole etymology to SOURCE (inherited, borrowed, derived: {{der}} only, or -)")
     parser.add_argument("-l", "--links", action="store_true",
                         help="also count mentions ({{m}}, {{l}}, {{cog}}), not only inh/der/bor templates")
     parser.add_argument("-v", "--verbose", action="store_true", help="print each etymology section too")
@@ -37,8 +39,18 @@ def run(args):
     target = langs.name(args.target) or args.target
     tcode = code_of(langs, target)
     pages = etymology_pages(target, args.wiki)
-    idx = ReverseIndex(pages, None if args.links else tcode, {"m", "l", "cog"} if args.links else ())
     codes = langs.varieties(src)
+    if not args.terms:
+        from .wiktionary import templates as T
+        links = {"m", "l", "cog"} if args.links else ()
+        for title, text in pages.items():
+            terms = list(dict.fromkeys(t.strip() for _, c, t in T.sources(text, None if args.links else tcode, links)
+                                       if c in codes and t.strip() not in ("", "-")))
+            if not terms: continue
+            print(f"{title}\t{' / '.join(terms)}\t{relation(text, tcode, codes) or '-'}")
+            if args.verbose: print(text.strip() + "\n")
+        return
+    idx = ReverseIndex(pages, None if args.links else tcode, {"m", "l", "cog"} if args.links else ())
     for term in args.terms:
         if len(args.terms) > 1: print(f"# {term}")
         for title, name in idx.get(term, codes).items():

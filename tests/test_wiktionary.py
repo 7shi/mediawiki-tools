@@ -411,6 +411,9 @@ class TestCLI:
         assert capsys.readouterr().out == "cœur\tinh\tinherited\n"
         wikt_cites.main(["-l", "French", "la", "cor"])
         assert capsys.readouterr().out.split("\n")[:2] == ["cœur\tinh\tinherited", "cordial\tm\tderived"]
+        wikt_cites.main(["fr", "la"])  # without terms: every entry citing Latin
+        assert capsys.readouterr().out.split("\n") == [
+            "cœur\tcor\tinherited", "cordial\tcōrdiālis\tderived", "chœur\tchorus\tborrowed", ""]
 
     def test_wikt_reach(self, monkeypatch, capsys):
         from mediawiki_tools import wikt_reach, wiktionary
@@ -420,6 +423,8 @@ class TestCLI:
         assert capsys.readouterr().out.split("\n") == [
             "✓\tla\tcōr", "✓\tla\tcordis\tlemma cor", "✓\ten\theart\tno entry",
             "✗\tla\tcaput\tetymology: no ine-pro", "✗\tla\tnihil\tno entry", ""]
+        wikt_reach.main(["ine-pro", "*ḱḗr", "la:", "en:"])  # LANG: alone lists the terms reached
+        assert capsys.readouterr().out == "✓\tla\tcor\n✓\ten\theart\tno entry\n"
         # an inflected form with an etymology of its own is still matched by its lemma
         wikt_reach.main(["ine-pro", "*ḱḗr", "la:corde"])
         assert capsys.readouterr().out == "✓\tla\tcorde\tlemma cor\n"

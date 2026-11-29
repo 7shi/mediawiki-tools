@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `wikt-cites LANGUAGE SOURCE` without terms lists every entry citing a term of SOURCE, with the cited
+  terms and the relation (which Albanian words come from Proto-Indo-European)
+- `wikt-reach ROOT LANG:` with a language only lists the terms of LANG that the descendant lists reach
+  (candidate cognates); `Resolver.reach_forms()` keeps the terms as written
+
 ## [0.6.1] - 2026-11-30
 
 ### Fixed

@@ -300,6 +300,10 @@ class Resolver:
         Derived terms sections only, down to `depth` levels. `path` is the list of (code, term) entries
         whose lists led to the term, starting with the entry itself. `allowed` restricts the languages
         followed (links of other languages are still collected)."""
+        return {k: path for k, (_, path) in self.reach_forms(code, term, depth, allowed).items()}
+
+    def reach_forms(self, code, term, depth, allowed=None):
+        """Like `reach_paths`, with values (term as written in the first list that links it, path)."""
         out, seen = {}, {(code, term)}
         frontier = [(code, term, [(code, term)])]
         for d in range(depth + 1):
@@ -323,7 +327,7 @@ class Resolver:
                         else: continue
                         for tt in (x.strip() for t in terms for x in t.split(",")):
                             if not tt or T.PLACEHOLDER in tt: continue
-                            out.setdefault((c, affix_key(tt)), path)
+                            out.setdefault((c, affix_key(tt)), (tt, path))
                             follow = (name in T.DESCENDANT or (desc_line and self.is_reconstructed(c))) and self.known(c)
                             if follow and (allowed is None or c in allowed) and (c, tt) not in seen:
                                 seen.add((c, tt)); nxt.append((c, tt, path + [(c, tt)]))

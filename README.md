@@ -157,6 +157,7 @@ lua.invoke("sga-IPA", "show", "fer", "fi0nd")     # {{sga-IPA|fi0nd}} on the pag
 
 - [CHANGELOG.md](CHANGELOG.md): changes since the import from wiktionary-tools
 - [docs/research-workflow.md](docs/research-workflow.md): researching words interactively (with an AI assistant) using `wikt-entry`, `wikt-cites`, `wikt-reach`, `search-title` and `lua`, instead of a pipeline of scripts
+- [docs/examples/albanian/](docs/examples/albanian/README.md): a worked example of that workflow (Albanian words inherited from Proto-Indo-European, with the research log)
 - [docs/wiktionary.md](docs/wiktionary.md): investigation of Wiktionary language-heading resolution (frwiktionary's `{{langue|xx}}` and direct parsing of `Module:langues/data`)
 - [src/mediawiki_tools/time.md](src/mediawiki_tools/time.md): processing-time records (from the wiktionary-tools era)
 

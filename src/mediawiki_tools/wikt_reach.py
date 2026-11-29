@@ -3,7 +3,8 @@ Proto-Indo-European *ḱḗr reach Ancient Greek καρδία and Latin cor? The
 breadth-first ({{desc}}/{{desctree}}, and reconstructed terms on `*` lines, in the Descendants and
 Derived terms sections) with `Resolver.reach_paths`. Cognates named in etymologies are not followed,
 so a term derived from another formation of the same root (*ǵn̥h₃sḱéti, not *ǵn̥néh₃ti) is not
-reached; check it again from the root.
+reached; check it again from the root. A target with a language only (`la:`) lists the terms of that
+language that the lists reach, as candidates to check.
 
 For a term that is not reached, its own etymology is followed back to the root language
 (`Resolver.ancestors`), which shows a different reconstruction or a one-way link: an etymology that
@@ -18,7 +19,8 @@ def build_parser(add_help=True):
     parser = argparse.ArgumentParser(
         prog="mediawiki-tools wikt-reach", description=HELP, add_help=add_help,
         epilog="examples: wikt-reach ine-pro '*ḱḗr' grc:καρδία la:cor la:cordis got:𐌷𐌰𐌹𐍂𐍄𐍉 / "
-               "wikt-reach cel-pro '*kridyom' sga:cride cy:craidd / output: ✓ or ✗, LANG, TERM and a note: "
+               "wikt-reach cel-pro '*kridyom' sga:cride cy:craidd / wikt-reach ine-pro '*wĺ̥kʷos' la: grc: "
+               "(every Latin and Greek term reached) / output: ✓ or ✗, LANG, TERM and a note: "
                "the lemma an inflected form was matched by, 'no entry' if the term has no entry, for ✗ "
                "the root-language terms of the term's own etymology, and for a term whose etymology cites the "
                "root but is not reached, ✓ with 'one-way link'; with -v, the entries whose lists led to ✓")
@@ -26,7 +28,7 @@ def build_parser(add_help=True):
     parser.add_argument("term", metavar="TERM", help="root term (a leading * is optional)")
     parser.add_argument("targets", nargs="+", metavar="LANG:TERM",
                         help="terms to check, with a language code or canonical name (grc:καρδία); "
-                             "compared without diacritics and case")
+                             "compared without diacritics and case. LANG: alone lists the terms of LANG reached")
     parser.add_argument("-d", "--depth", type=int, default=6, help="levels of descendant lists to follow (default: 6)")
     parser.add_argument("-v", "--verbose", action="store_true",
                         help="show the path of entries whose descendant lists led to each ✓ term")
@@ -37,13 +39,18 @@ def build_parser(add_help=True):
 def check(r, code, term, targets, depth=6, verbose=False):
     """Yield (mark, code, term, note) for (code, term) targets; see the module docstring."""
     from .wiktionary import affix_key, norm
-    reached = r.reach_paths(code, term, depth)
+    forms = r.reach_forms(code, term, depth)
+    reached = {k: path for k, (_, path) in forms.items()}
 
     def via(key, notes):
         if verbose: notes.append("path: " + " > ".join(f"{c} {t}" for c, t in reached[key]))
         return "; ".join(notes)
 
     for c, t in targets:
+        if not t.strip():  # LANG: alone: the terms of LANG reached
+            for (cc, _), (tt, path) in forms.items():
+                if cc == c: yield "✓", c, tt, via((cc, affix_key(tt)), [] if r.get(c, tt)[1] else ["no entry"])
+            continue
         title, text = r.get(c, t)
         if (c, affix_key(t)) in reached:
             yield "✓", c, t, via((c, affix_key(t)), [] if text else ["no entry"])
