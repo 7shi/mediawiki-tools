@@ -208,7 +208,7 @@ class Resolver:
         return title, text
 
     def ancestors(self, code, text, depth=0, etym_no=None, target="ine-pro"):
-        """Ancestor chain [(code, term), ...] from the inh/der/bor templates of an entry.
+        """Ancestor chain [(code, term), ...] from the inh/der/bor and {{ety}}/{{etymon}} templates of an entry.
 
         Some entries (e.g. Welsh) give the whole chain in one etymology, so all source templates whose
         first argument is `code` are collected in order. With several etymologies, `etym_no` (1-based)
@@ -222,7 +222,7 @@ class Resolver:
             et = None
             for sec in secs:
                 e = etym_text("===Etymology===\n" + sec)
-                if any(n.strip() in T.SOURCE and [x.strip() for x in a.split("|")][:1] == [code]
+                if any(n.strip() in T.SOURCE | T.ETYMON and [x.strip() for x in a.split("|")][:1] == [code]
                        for n, a in T.flat(e)):
                     et = e; break
             if et is None: et = etym_text("===Etymology===\n" + secs[0])
@@ -235,6 +235,10 @@ class Resolver:
                 if len(p) >= 3 and p[0] == code:
                     term = p[2] or (p[3] if len(p) > 3 else "")
                     if term and term != "-" and (p[1], term) not in chain: chain.append((p[1], term))
+            elif name.strip() in T.ETYMON:
+                # {{etymon|hi|:inh|pra:𑀤𑀁𑀢<id:tooth>}}: the sources are `code:term` arguments
+                for _, c, term in T.etymons(f"{{{{{name}|{args}}}}}", code):
+                    if term and term != "-" and (c, term) not in chain: chain.append((c, term))
         if not any(c == target for c, _ in chain):
             for name, args in T.flat(et):
                 p = [x.strip() for x in args.split("|") if "=" not in x]

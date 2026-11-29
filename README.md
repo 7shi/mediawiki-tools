@@ -53,12 +53,13 @@ The CLI is `mediawiki-tools <COMMAND>` (`uv run mediawiki-tools <COMMAND>` insid
 | `db-template` | Dump the index tables of a DB (smoke test) |
 | `collect-lang` | Extract the sections of given languages from a Wiktionary DB into `<Language>.txt` (`--etymology`: only the Etymology sections, into `<Language>.etymology.txt`; `-o DIR`: output directory) |
 | `collect-title` | Extract pages whose titles match a regular expression |
-| `search-title` | Aggregate title prefixes; with terms, search titles ignoring diacritics, case, `·` and hyphens (`-l LANGUAGE` before the DB restricts to a heading or a prefix such as `Reconstruction:Proto-Celtic`) |
+| `search-title` | Aggregate title prefixes; with terms, search titles ignoring diacritics, modifier letters (ˀ), case, `·` and hyphens (`-l LANGUAGE` before the DB restricts to a heading or a prefix such as `Reconstruction:Proto-Celtic`; a reconstructed language may be given by name or code: `-l Proto-Balto-Slavic`, `-l ine-bsl-pro`) |
 | `mediawiki` | Look up a page by title or ID (`-i`): text with templates and links expanded by default, `--raw` as is, `--strip` as plain text, `-x` as XML |
 | `wikt-entry` | English Wiktionary: one language's entry of a term (`wikt-entry la cor`, `wikt-entry ine-pro '*ḱḗr'`; `-e` only the Etymology, `-s REGEX` only matching subsections such as `Descendants`); the language is a code or a canonical name |
 | `wikt-cites` | English Wiktionary: the entries of one language whose etymology cites a term (`wikt-cites French la cor` → `cœur inh inherited`, `courage der inherited`: the citing template and `relation()` of the whole etymology; `-l` also mentions, `-v` with the etymologies) |
+| `wikt-reach` | English Wiktionary: whether a reconstruction's descendant lists reach given terms (`wikt-reach ine-pro '*ḱḗr' grc:καρδία la:cordis` → `✓` per term, matching inflected forms by their lemma; for `✗`, the root-language terms of the term's own etymology) |
 | `cache` | `cache list` shows the caches (per dump and per MediaWiki version) with their sizes and whether a DB uses them; `cache prune` removes those no DB uses, `cache clean [WIKI...]` removes all (`-n`: dry run). Dumps and DBs are never touched |
-| `lua` | Run a wiki Lua module from the dump: `lua hi-translit tr हृदय` calls `export.tr`, `lua -t fer sga-IPA show fi0nd` expands `{{sga-IPA\|fi0nd}}` on the page "fer" (`--stdin` for batches, `--luajit`, `-w WIKI`; needs the `lua` extra, see below) |
+| `lua` | Run a wiki Lua module from the dump: `lua hi-translit tr हृदय` calls `export.tr`, `lua -t fer sga-IPA show fi0nd` expands `{{sga-IPA\|fi0nd}}` on the page "fer"; with `-t` but no arguments it warns and shows the page's calls of templates that invoke the module, such as `{{lt-pr\|kálnas}}` for `lt-pron show` (`--stdin` for batches, `--luajit`, `-w WIKI`; needs the `lua` extra, see below) |
 
 ## Where dumps and DBs live
 
@@ -155,7 +156,7 @@ lua.invoke("sga-IPA", "show", "fer", "fi0nd")     # {{sga-IPA|fi0nd}} on the pag
 ## Documents
 
 - [CHANGELOG.md](CHANGELOG.md): changes since the import from wiktionary-tools
-- [docs/research-workflow.md](docs/research-workflow.md): researching words interactively (with an AI assistant) using `wikt-entry`, `wikt-cites`, `search-title` and `lua`, instead of a pipeline of scripts
+- [docs/research-workflow.md](docs/research-workflow.md): researching words interactively (with an AI assistant) using `wikt-entry`, `wikt-cites`, `wikt-reach`, `search-title` and `lua`, instead of a pipeline of scripts
 - [docs/wiktionary.md](docs/wiktionary.md): investigation of Wiktionary language-heading resolution (frwiktionary's `{{langue|xx}}` and direct parsing of `Module:langues/data`)
 - [src/mediawiki_tools/time.md](src/mediawiki_tools/time.md): processing-time records (from the wiktionary-tools era)
 

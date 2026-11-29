@@ -97,10 +97,11 @@ def etymons(text, code=None):
         if t.name not in ETYMON or (code is not None and t.arg(1) != code): continue
         mode = ""
         for a in t.positional[1:]:
+            a = re.sub(r"<[^<>]*>", "", a)  # modifiers may hold colons too (<id:tooth>)
             if a.startswith(":"): mode = a[1:].strip()
             elif ":" in a:
                 c, term = a.split(":", 1)
-                out.append((mode, c.strip(), re.sub(r"<[^<>]*>", "", term).strip()))
+                out.append((mode, c.strip(), term.strip()))
     return out
 
 

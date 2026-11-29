@@ -23,6 +23,38 @@ def build_parser(add_help=True):
 
 NAMED = re.compile(r"^([^=|{}\[\]]+)=(.*)$", re.S)
 
+def page_calls(wiki, title, module, func):
+    """Raw template calls on page `title` whose template invokes {{#invoke:module|func}}
+    ({{lt-pr|pìlnas}} for lt-pron show): their arguments are what the module gets on that page."""
+    from .paths import open_db
+    from .wiktionary.templates import parse
+    db = open_db(wiki)
+    page = db[title]
+    if page is None or not page.text: return None
+    invoke = re.compile(rf"\{{\{{\s*#invoke:\s*{re.escape(module)}\s*\|\s*{re.escape(func)}\s*[|}}]")
+    calls, checked = [], {}
+    for t in parse(page.text, recursive=True):
+        name = t.name.strip()
+        if name not in checked:
+            tp = db["Template:" + name] if name else None
+            checked[name] = bool(tp is not None and tp.text and invoke.search(tp.text))
+        if checked[name] and t.raw not in calls: calls.append(t.raw)
+    return calls
+
+def hint(wiki, title, module, func):
+    """Warn on stderr when -t is given without template arguments: the module then sees an empty frame
+    and may fall back to a default of its own instead of the page's term."""
+    calls = page_calls(wiki, title, module, func)
+    if calls is None:
+        msg = f"page not found: {title}"
+    elif calls and all("|" not in c for c in calls):
+        return  # the page calls it without arguments too
+    elif calls:
+        msg = f"{title} calls " + ", ".join(calls) + "; pass the arguments of the call"
+    else:
+        msg = f"no template on {title} invokes {module}|{func}"
+    sys.stderr.write(f"warning: no template arguments given ({msg})\n")
+
 def run(args):
     try:
         from .scribunto import Scribunto, ScribuntoError
@@ -43,6 +75,8 @@ def run(args):
         return lua.invoke(args.module, args.func, title, *pos, **named)
 
     if not args.stdin:
+        if args.title is not None and not args.args:
+            hint(args.wiki, args.title, args.module, args.func)
         try:
             print(one(args.title, args.args))
         except ScribuntoError as e:

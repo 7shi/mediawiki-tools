@@ -62,6 +62,8 @@ class TestTemplates:
         text = "{{etymon|fr|id=x|:inh|fro:a-<id:pre>|:bor|la:ab}} {{ety|en|:bor|fr:a}}"
         assert T.etymons(text, "fr") == [("inh", "fro", "a-"), ("bor", "la", "ab")]
         assert len(T.etymons(text)) == 3
+        assert T.etymons("{{etymon|sa|:der|दत्<id:tooth>|:inh|ine-pro:*h₃dónts<id:tooth>}}") == [
+            ("inh", "ine-pro", "*h₃dónts")]  # a colon inside a modifier is no language prefix
 
     def test_strip_links(self):
         assert T.strip_links("[[nuit]], [[a|b]]") == "nuit, a|b"
@@ -265,6 +267,12 @@ class TestResolver:
         _, body = r.get("la", "cor")
         assert r.ancestors("la", body) == [("itc-pro", "*kord"), ("ine-pro", "*ḱḗr")]
 
+    def test_ancestors_from_etymon(self):
+        w = FakeWikt({**PAGES, "corx": "==Latin==\n===Etymology===\n{{etymon|la|:inh|itc-pro:*kord<id:heart>}}\n"})
+        r = Resolver(w, Languages(w.db))
+        _, body = r.get("la", "corx")
+        assert r.ancestors("la", body) == [("itc-pro", "*kord"), ("ine-pro", "*ḱḗr")]
+
     def test_reach_follows_reconstructed_descendant_lines(self):
         r = self.resolver()
         got = r.reach("ine-pro", "*ḱḗr", 2)
@@ -323,7 +331,8 @@ class TestSearchTitle:
             CREATE TABLE idlang(id INTEGER, lid INTEGER);
             CREATE TABLE langname(lid INTEGER, no INTEGER, name TEXT);
             INSERT INTO pages VALUES (1, 0, 0, 0, 'beirid'), (2, 0, 0, 0, 'Ériu'), (3, 0, 0, 0, 'beir'),
-                (4, 0, 118, 0, 'Reconstruction:Proto-Celtic/wīros');
+                (4, 0, 118, 0, 'Reconstruction:Proto-Celtic/wīros'),
+                (5, 0, 118, 0, 'Reconstruction:Proto-Balto-Slavic/pílˀnas');
             INSERT INTO idlang VALUES (1, 1), (2, 1), (3, 2);
             INSERT INTO langname VALUES (1, 0, 'Old Irish'), (2, 0, 'Irish');
         """)
@@ -336,9 +345,15 @@ class TestSearchTitle:
             "eriu": ["Ériu"], "beiri": ["~beirid"], "bei": []}
         assert dict(search_title.search(db, ["wiros"], "Reconstruction:Proto-Celtic")) == {
             "wiros": ["Reconstruction:Proto-Celtic/wīros"]}
+        # a reconstructed language by name; modifier letters (ˀ) are ignored
+        assert dict(search_title.search(db, ["pilnas"], "Proto-Balto-Slavic")) == {
+            "pilnas": ["Reconstruction:Proto-Balto-Slavic/pílˀnas"]}
+        with pytest.raises(SystemExit):
+            list(search_title.search(db, ["x"], "Proto-Nothing"))
 
     def test_key(self):
         assert search_title.key("Þórr-·") == "thorr"
+        assert search_title.key("*pílˀnas") == "pilnas" and search_title.key("gʷʰer") == "gwher"
 
 
 
@@ -365,3 +380,24 @@ class TestCLI:
         assert capsys.readouterr().out == "cœur\tinh\tinherited\n"
         wikt_cites.main(["-l", "French", "la", "cor"])
         assert capsys.readouterr().out.split("\n")[:2] == ["cœur\tinh\tinherited", "cordial\tm\tderived"]
+
+    def test_wikt_reach(self, monkeypatch, capsys):
+        from mediawiki_tools import wikt_reach, wiktionary
+        monkeypatch.setattr(wiktionary, "Wiktionary", lambda db: FakeWikt(PAGES))
+        monkeypatch.setattr(paths, "db_path", lambda wiki: None)
+        wikt_reach.main(["ine-pro", "*ḱḗr", "la:cōr", "Latin:cordis", "en:heart", "la:caput", "la:nihil"])
+        assert capsys.readouterr().out.split("\n") == [
+            "✓\tla\tcōr", "✓\tla\tcordis\tlemma cor", "✓\ten\theart",
+            "✗\tla\tcaput\tetymology: no ine-pro", "✗\tla\tnihil\tno entry", ""]
+        with pytest.raises(SystemExit):
+            wikt_reach.main(["ine-pro", "*ḱḗr", "cor"])
+
+    def test_lua_page_calls(self, monkeypatch):
+        from mediawiki_tools import lua
+        db = FakeDB({"kalnas": "==Lithuanian==\n{{lt-pr|kálnas}}\n{{lt-noun|kálnas}}\n",
+                     "Template:lt-pr": "{{#invoke:lt-pron|show}}<noinclude>{{documentation}}</noinclude>",
+                     "Template:lt-noun": "{{#invoke:lt-headword|show}}"})
+        monkeypatch.setattr(paths, "open_db", lambda wiki: db)
+        assert lua.page_calls("enwiktionary", "kalnas", "lt-pron", "show") == ["{{lt-pr|kálnas}}"]
+        assert lua.page_calls("enwiktionary", "kalnas", "sga-IPA", "show") == []
+        assert lua.page_calls("enwiktionary", "nope", "lt-pron", "show") is None

@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `wikt-reach` command: whether a reconstruction's descendant lists reach given terms (✓/✗), matching inflected
+  forms by their lemma and showing, for terms not reached, the root-language terms of their own etymology
+- `search-title -l` takes a reconstructed language by name or code (`Proto-Balto-Slavic`, `ine-bsl-pro`)
+- `lua -t` without template arguments warns and shows the page's calls of templates that invoke the module
+
+### Changed
+
+- `search-title` ignores modifier letters (ˀ, ʲ, ː, ...) besides the folded ones (ʷ → w, ʰ → h)
+
+### Fixed
+
+- `Resolver.ancestors()` reads {{etymon}} / {{ety}} chains
+- `templates.etymons()` no longer reads a colon inside a modifier (`<id:tooth>`) as a language prefix
+
 ## [0.4.0] - 2026-11-30
 
 ### Added

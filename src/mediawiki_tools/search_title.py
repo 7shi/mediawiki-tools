@@ -8,11 +8,12 @@ FOLD = {"þ": "th", "Þ": "Th", "ð": "dh", "Ð": "Dh", "æ": "ae", "Æ": "Ae", 
         "ʔ": "", "ł": "l", "ı": "i", "ø": "o"}
 
 def key(s):
-    """Search key: no diacritics, lowercase, without `·`, `*`, hyphens and spaces."""
+    """Search key: no diacritics, lowercase, without `·`, `*`, hyphens and spaces. Modifier letters
+    other than those in FOLD (the Proto-Balto-Slavic acute register ˀ, ʲ, ː, ...) are dropped too."""
     s = unicodedata.normalize("NFC", s)
     s = "".join(FOLD.get(c, c) for c in s)
     s = unicodedata.normalize("NFD", s)
-    s = "".join(c for c in s if not unicodedata.combining(c))
+    s = "".join(c for c in s if not unicodedata.combining(c) and unicodedata.category(c) not in ("Lm", "Sk"))
     return "".join(c for c in s.lower() if c not in "·*-‑ ")
 
 def build_parser(add_help=True):
@@ -23,13 +24,37 @@ def build_parser(add_help=True):
                         help="terms to search; without terms, prefix counts are written to search-title.tsv")
     parser.add_argument("-l", "--lang", metavar="LANGUAGE",
                         help="restrict to pages with this level-2 heading (Wiktionary language), "
-                             "or to titles under a prefix such as 'Reconstruction:Proto-Celtic'")
+                             "or to titles under a prefix such as 'Reconstruction:Proto-Celtic'; "
+                             "a reconstructed language may be given by name or code (Proto-Celtic, cel-pro)")
     return parser
+
+def has_prefix(conn, prefix):
+    return conn.execute("SELECT 1 FROM pages WHERE title >= ? AND title < ? LIMIT 1",
+                        (prefix, prefix[:-1] + "0")).fetchone() is not None
+
+def resolve_lang(conn, lang, db=None):
+    """`lang` as given to -l: a level-2 heading, or a 'Prefix:Name' title prefix. A name or code
+    of a reconstructed language (Proto-Balto-Slavic, ine-bsl-pro) becomes 'Reconstruction:<name>'."""
+    if ":" in lang or conn.execute("SELECT 1 FROM langname WHERE name = ?", (lang,)).fetchone():
+        return lang
+    names = [lang]
+    if db is not None:
+        try:
+            from .mediawiki import DB
+            from .wiktionary.langs import Languages
+            if (name := Languages(DB(db)).name(lang)): names.insert(0, name)
+        except Exception:
+            pass
+    for name in names:
+        if has_prefix(conn, f"Reconstruction:{name}/"): return f"Reconstruction:{name}"
+        if conn.execute("SELECT 1 FROM langname WHERE name = ?", (name,)).fetchone(): return name
+    raise SystemExit(f"language not found: {lang}")
 
 def search(db, terms, lang=None):
     """Yield (term, hits). Exact key matches are returned as titles; otherwise up to 8 near prefix
     matches (key at most 2 letters longer) prefixed with `~`."""
     with sqlite3.connect(db) as conn:
+        if lang: lang = resolve_lang(conn, lang, db)
         if lang and ":" in lang:
             prefix = lang.rstrip("/") + "/"
             rows = conn.execute("SELECT title FROM pages WHERE title >= ? AND title < ?",
