@@ -7,7 +7,7 @@ HELP = "collect Wiktionary language sections"
 def build_parser(add_help=True):
     parser = argparse.ArgumentParser(
         prog="mediawiki-tools collect-lang", description=HELP, add_help=add_help)
-    parser.add_argument("db")
+    parser.add_argument("db", help="DB file, or a wiki name (enwiktionary) for its DB in the common location")
     parser.add_argument("langs", nargs="+", metavar="Language")
     parser.add_argument("--etymology", action="store_true",
                         help="keep only Etymology sections (enwiktionary layout); pages without one are dropped."
@@ -52,6 +52,8 @@ def langtext(args):
 def run(args):
     import concurrent.futures, sqlite3
 
+    from .paths import resolve_db
+    args.db = resolve_db(args.db)
     db, langs = args.db, args.langs
 
     with open(db, "rb") as f: pass

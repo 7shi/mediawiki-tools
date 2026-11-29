@@ -60,6 +60,22 @@ class TestTemplates:
         assert T.walk(text) == [("m", "en|wick"), ("desc", "en|quick|qq=dialectal \x00")]
         assert T.walk("{{m|la|cor|t={{gloss|heart}}}}") == [("gloss", "heart"), ("m", "la|cor|t=\x00")]
 
+    def test_comments_are_ignored(self):
+        text = "Borrowed from {{bor|sq|vec|ruga<!--||id-->}}, from {{der|sq|la|rūga}}.<!-- {{m|la|x}}"
+        assert T.sources(text, "sq") == [("bor", "vec", "ruga"), ("der", "la", "rūga")]
+        assert T.walk(text) == [("bor", "sq|vec|ruga"), ("der", "sq|la|rūga")]
+        assert [t.name for t in T.parse(text)] == ["bor", "der"]
+
+    def test_resolve_db(self, tmp_path, monkeypatch):
+        monkeypatch.setenv(paths.ENV, str(tmp_path))
+        f = tmp_path / "x.db"; f.write_bytes(b"")
+        assert paths.resolve_db(str(f)) == str(f)
+        (tmp_path / "db" / "w").mkdir(parents=True); (tmp_path / "db" / "w" / "w.db").write_bytes(b"")
+        assert paths.resolve_db("w") == str(tmp_path / "db" / "w" / "w.db")
+        with pytest.raises(SystemExit):
+            paths.resolve_db("enwiktionary")
+        assert not (tmp_path / "enwiktionary").exists()
+
     def test_positional_drops_named(self):
         assert T.positional("en|la|cor|t=heart| pos=n ") == ["en", "la", "cor"]
 

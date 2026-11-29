@@ -14,6 +14,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `wikt-reach ROOT LANG:` with a language only lists the terms of LANG that the descendant lists reach
   (candidate cognates); `Resolver.reach_forms()` keeps the terms as written
 
+### Changed
+
+- Commands taking a DB (`search-title`, `mediawiki`, `collect-lang`, `collect-title`, `db-template`) also accept a
+  wiki name (`enwiktionary`) for its DB in the common location, and exit on a missing file instead of letting
+  SQLite create an empty one (`paths.resolve_db()`)
+
+### Fixed
+
+- HTML comments inside template arguments (`{{bor|sq|vec|ruga<!--||id-->}}`) are removed before templates are
+  parsed (`templates.uncomment()`); the comment leaked into source terms and etymology chains
+
 ## [0.6.1] - 2026-11-30
 
 ### Fixed

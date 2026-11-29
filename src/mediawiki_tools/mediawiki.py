@@ -96,7 +96,7 @@ HELP = "look up a page from a seek index (see its own -h)"
 def build_parser(add_help=True):
     parser = argparse.ArgumentParser(
         prog="mediawiki-tools mediawiki", description=HELP, add_help=add_help)
-    parser.add_argument("db")
+    parser.add_argument("db", help="DB file, or a wiki name (enwiktionary) for its DB in the common location")
     parser.add_argument("title", nargs="?", help="page title (or id with -i)")
     parser.add_argument("-o", dest="output", metavar="file", help="output to file")
     parser.add_argument("-x", dest="xml", action="store_true", help="XML <page>")
@@ -116,7 +116,8 @@ def run(args):
         sys.stderr.write("mediawiki: error: title required unless -s is given\n")
         exit(2)
 
-    db = DB(args.db)
+    from .paths import resolve_db
+    db = DB(resolve_db(args.db))
     if args.siteinfo:
         text = to_xml(db.pages(0))
     else:

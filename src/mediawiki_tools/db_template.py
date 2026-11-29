@@ -5,11 +5,12 @@ HELP = "dump index tables (smoke test)"
 def build_parser(add_help=True):
     parser = argparse.ArgumentParser(
         prog="mediawiki-tools db-template", description=HELP, add_help=add_help)
-    parser.add_argument("db")
+    parser.add_argument("db", help="DB file, or a wiki name (enwiktionary) for its DB in the common location")
     return parser
 
 def run(args):
-    db = args.db
+    from .paths import resolve_db
+    db = args.db = resolve_db(args.db)
     with open(db, "rb") as f: pass
     with sqlite3.connect(db) as conn:
         cur = conn.cursor()

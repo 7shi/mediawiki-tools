@@ -19,7 +19,7 @@ def key(s):
 def build_parser(add_help=True):
     parser = argparse.ArgumentParser(
         prog="mediawiki-tools search-title", description=HELP, add_help=add_help)
-    parser.add_argument("db")
+    parser.add_argument("db", help="DB file, or a wiki name (enwiktionary) for its DB in the common location")
     parser.add_argument("terms", nargs="*", metavar="TERM",
                         help="terms to search; without terms, prefix counts are written to search-title.tsv")
     parser.add_argument("-l", "--lang", metavar="LANGUAGE",
@@ -77,7 +77,8 @@ def search(db, terms, lang=None):
         yield w, hits
 
 def run(args):
-    db = args.db
+    from .paths import resolve_db
+    db = resolve_db(args.db)
     if args.terms:
         for w, hits in search(db, args.terms, args.lang):
             print(f"{w}\t{' | '.join(hits)}")

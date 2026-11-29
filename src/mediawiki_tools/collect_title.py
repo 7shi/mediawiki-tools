@@ -6,14 +6,15 @@ HELP = "collect pages by title regex"
 def build_parser(add_help=True):
     parser = argparse.ArgumentParser(
         prog="mediawiki-tools collect-title", description=HELP, add_help=add_help)
-    parser.add_argument("db")
+    parser.add_argument("db", help="DB file, or a wiki name (enwiktionary) for its DB in the common location")
     parser.add_argument("output")
     parser.add_argument("regex")
     return parser
 
 def run(args):
     pattern = re.compile(args.regex)
-    db = mediawiki.DB(args.db)
+    from .paths import resolve_db
+    db = mediawiki.DB(resolve_db(args.db))
 
     pages = []
     count = db.cur.execute("SELECT COUNT(*) FROM pages").fetchone()[0]

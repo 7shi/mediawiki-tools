@@ -30,9 +30,18 @@ FORM_OF = re.compile(r"\{\{(?:alt sp|alt form|alternative form of|alternative sp
                      r"aspirate mutation of|h-prothesis of)\|([^|{}]+)\|([^|{}]+)")
 
 
+COMMENT = re.compile(r"<!--.*?(?:-->|$)", re.S)
+
+
+def uncomment(text):
+    """Text without HTML comments, which may sit inside template arguments ({{bor|sq|vec|ruga<!--||id-->}});
+    an unclosed comment runs to the end, as in MediaWiki."""
+    return COMMENT.sub("", text) if "<!--" in text else text
+
+
 def flat(text):
-    """[(name, argument string)] of the innermost templates that have arguments."""
-    return FLAT.findall(text)
+    """[(name, argument string)] of the innermost templates that have arguments (HTML comments removed)."""
+    return FLAT.findall(uncomment(text))
 
 
 PLACEHOLDER = "\x00"
@@ -43,7 +52,7 @@ def walk(text):
     """[(name, argument string)] of all templates with arguments, nested ones included: inner templates
     come first and are replaced by `PLACEHOLDER` in the arguments of the ones around them
     ({{desc|en|quick|qq={{m|en|wick}}}} -> ("m", "en|wick"), ("desc", "en|quick|qq=\\x00"))."""
-    out = []
+    out, text = [], uncomment(text)
     while "{{" in text:
         found = FLAT.findall(text)
         new = BARE.sub(PLACEHOLDER, FLAT.sub(PLACEHOLDER, text))
@@ -199,8 +208,8 @@ def parse_one(raw):
 
 def parse(text, recursive=False):
     """Top-level templates of text (nesting allowed) as Template objects, in order.
-    With recursive=True, templates nested in arguments follow their parent."""
-    out = []
+    With recursive=True, templates nested in arguments follow their parent. HTML comments are removed."""
+    out, text = [], uncomment(text)
     for i, j in _spans(text):
         t = parse_one(text[i:j])
         out.append(t)
