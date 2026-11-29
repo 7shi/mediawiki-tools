@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-29
+
 The initial import (ce25f8c) is the `python/tools` scripts of
 [wiktionary-tools](https://github.com/7shi/wiktionary-tools); the changes below are relative to it.
 
