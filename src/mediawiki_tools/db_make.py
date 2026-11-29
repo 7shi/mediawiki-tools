@@ -159,10 +159,13 @@ def run(args):
                 if not code in templates2:
                     templates2[code] = name
     module = namespaces[NS_MODULE]
-    addlangcode(f"{module}:languages/data2")
-    for i in range(ord("a"), ord("z") + 1):
-        addlangcode(f"{module}:languages/data3/{chr(i)}")
-    addlangcode(f"{module}:languages/datax")
+    # Current page names (data/2, data/3/a, data/exceptional) first, then the pre-2023 ones
+    # (data2, data3/a, datax) so that older dumps still work.
+    for prefix, x in (("data/", "exceptional"), ("data", "x")):
+        addlangcode(f"{module}:languages/{prefix}2")
+        for i in range(ord("a"), ord("z") + 1):
+            addlangcode(f"{module}:languages/{prefix}3/{chr(i)}")
+        addlangcode(f"{module}:languages/{prefix}{x}")
 
     # In frwiktionary the body of {{langue|io}} is a Lua call only and cannot be resolved (see
     # wiktionary.md), so instead of template substitution, the code → canonical name table of

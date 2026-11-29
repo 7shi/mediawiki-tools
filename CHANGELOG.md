@@ -7,8 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+The initial import (ce25f8c) is the `python/tools` scripts of
+[wiktionary-tools](https://github.com/7shi/wiktionary-tools); the changes below are relative to it.
+
 ### Added
 
+- Standalone uv package (`pyproject.toml`, src layout, CC0 `LICENSE`)
+- `mediawiki-tools` command with argparse subcommands (`db-make`, `db-template`, `collect-lang`,
+  `collect-title`, `search-title`, `mediawiki`), also runnable as `python -m mediawiki_tools`
+- Shared data directory (`$MEDIAWIKI_TOOLS_DATA`, otherwise `~/.local/share/mediawiki-tools`) and a
+  `Makefile` to download dumps and build DBs there (`make dump-dates` looks up the latest completed dumps)
+- `db-make`: French Wiktionary language headings, resolved by parsing `Module:langues/data`
+  (`{{langue|xx}}` is implemented in Lua and cannot be expanded)
+- `mediawiki_parse.strip()`: wikitext to plain text (drops tables, including those produced by
+  template expansion, EasyTimeline content and interlanguage links)
+- `mediawiki_parse.split_toplevel()`: split on `|` outside nested `{{...}}` / `[[...]]`
+- `mediawiki` CLI: `--raw` (page text as is) and `--strip` (expanded and stripped); template
+  expansion is now the default, with a depth limit and a timeout guard
 - `mediawiki_tools.wiktionary`: English Wiktionary helpers
   - `page`: `Wiktionary` (page access following redirects) and `section()`
   - `templates`: flat and nested template parsing, argument helpers, etymology template families
@@ -16,3 +31,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `etymology`: etymology sections and `Resolver` (`get`, `lemma`, `ancestors`, `reach`)
 - `collect-lang --etymology`: keep only Etymology sections (`<Language>.etymology.txt`)
 - `search-title TERM... [-l LANGUAGE]`: title search ignoring diacritics, case, `·` and hyphens
+- pytest suite under `tests/`
+
+### Changed
+
+- Scripts renamed to importable module names (`db-make.py` → `db_make.py`, etc.)
+- The DB stores the dump path relative to the DB file, so the two can be moved together
+- `test.mk` runs from any directory against the current dump
+- `html.unescape` replaces the ad-hoc `entity()` helper
+
+### Fixed
+
+- `mediawiki_parse.replace()`: exponential slowdown (effectively a hang) on pages with many
+  sibling unresolved templates; it is now a single left-to-right pass with an explicit stack
+- Template parameter substitution: nested defaults such as `{{{a|{{{b}}}}}}` resolve fully, and
+  defaults containing unexpanded templates are preserved
+- Pipes nested inside templates or links no longer break template arguments and link captions
+- `db-make`: the `langcode` table was empty for English Wiktionary, because `Module:languages/data2`,
+  `data3/x` and `datax` have been renamed to `data/2`, `data/3/x` and `data/exceptional`; both naming
+  schemes are now read
