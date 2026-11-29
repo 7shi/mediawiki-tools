@@ -6,7 +6,9 @@ so a term derived from another formation of the same root (*ǵn̥h₃sḱéti, n
 reached; check it again from the root.
 
 For a term that is not reached, its own etymology is followed back to the root language
-(`Resolver.ancestors`), which shows a different reconstruction or a one-way link."""
+(`Resolver.ancestors`), which shows a different reconstruction or a one-way link: an etymology that
+cites the root term although the root's lists do not reach the term. A one-way link counts as ✓, since
+the two are linked in one direction."""
 import argparse, re, sys
 
 HELP = "check whether a reconstruction's descendant lists reach given terms (English Wiktionary)"
@@ -17,8 +19,9 @@ def build_parser(add_help=True):
         prog="mediawiki-tools wikt-reach", description=HELP, add_help=add_help,
         epilog="examples: wikt-reach ine-pro '*ḱḗr' grc:καρδία la:cor la:cordis got:𐌷𐌰𐌹𐍂𐍄𐍉 / "
                "wikt-reach cel-pro '*kridyom' sga:cride cy:craidd / output: ✓ or ✗, LANG, TERM and a note: "
-               "the lemma an inflected form was matched by, 'no entry' if the term has no entry, and for ✗ "
-               "the root-language terms of the term's own etymology; with -v, the entries whose lists led to ✓")
+               "the lemma an inflected form was matched by, 'no entry' if the term has no entry, for ✗ "
+               "the root-language terms of the term's own etymology, and for a term whose etymology cites the "
+               "root but is not reached, ✓ with 'one-way link'; with -v, the entries whose lists led to ✓")
     parser.add_argument("lang", metavar="LANG", help="language of the root, code or canonical name (ine-pro)")
     parser.add_argument("term", metavar="TERM", help="root term (a leading * is optional)")
     parser.add_argument("targets", nargs="+", metavar="LANG:TERM",
@@ -55,8 +58,10 @@ def check(r, code, term, targets, depth=6, verbose=False):
         roots = list(dict.fromkeys(re.sub(r"<[^<>]*(?:<[^<>]*>[^<>]*)*>", "", x)
                                    for cc, x in r.ancestors(c, ltext, target=code) if cc == code))
         note = "etymology: " + " / ".join(roots) if roots else "etymology: no " + code
-        if any(norm(x) == norm(term) for x in roots): note += " (one-way link)"
-        yield "✗", c, t, note
+        if any(norm(x) == norm(term) for x in roots):
+            yield "✓", c, t, note + " (one-way link)"
+        else:
+            yield "✗", c, t, note
 
 
 def run(args):

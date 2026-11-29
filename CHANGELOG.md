@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Resolver.reach()` / `wikt-reach` read only the Descendants and Derived terms sections: links in
   etymologies ({{cog}}, {{m}}) and Related terms no longer count as reached or lead to other roots
 - `wikt-reach` marks ✓ terms without an entry `no entry`
+- `wikt-reach` marks a one-way link (the term's etymology cites the root, but the root's lists do not reach
+  the term) ✓ instead of ✗, still noted `(one-way link)`
 - `lua -t` without template arguments exits with an error instead of expanding with an empty frame
   (unless the page calls the template without arguments too)
 

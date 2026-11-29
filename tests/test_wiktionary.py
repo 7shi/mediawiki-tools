@@ -420,6 +420,11 @@ class TestCLI:
             "✗\tla\tcaput\tetymology: no ine-pro", "✗\tla\tnihil\tno entry", ""]
         wikt_reach.main(["-v", "ine-pro", "*ḱḗr", "la:cor"])
         assert capsys.readouterr().out == "✓\tla\tcor\tpath: ine-pro *ḱḗr\n"
+        # an etymology citing the root that the root's lists do not reach: a one-way link, ✓
+        pages = {**PAGES, "Reconstruction:Proto-Indo-European/ḱḗr": "====Descendants====\n* {{desc|en|heart}}\n"}
+        monkeypatch.setattr(wiktionary, "Wiktionary", lambda db: FakeWikt(pages))
+        wikt_reach.main(["ine-pro", "*ḱḗr", "la:cor"])
+        assert capsys.readouterr().out == "✓\tla\tcor\tetymology: *ḱḗr (one-way link)\n"
         with pytest.raises(SystemExit):
             wikt_reach.main(["ine-pro", "*ḱḗr", "cor"])
 
