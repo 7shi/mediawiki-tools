@@ -6,19 +6,42 @@ Tools for efficiently parsing, extracting, and investigating Wikipedia and Wikti
 
 This package is the Python successor of [`python/tools`](https://github.com/7shi/wiktionary-tools/tree/master/python/tools) in [wiktionary-tools](https://github.com/7shi/wiktionary-tools). The standalone scripts there (`db-make.py`, `collect-lang.py`, `mediawiki.py`, ...) were turned into an installable package with a single `mediawiki-tools` CLI, a shared data directory for dumps and DBs, and tests.
 
-## Usage
+## Requirements
 
-Other projects add it as a uv path dependency (e.g. in `pyproject.toml`).
+- Python >= 3.13
+- `sqlite3` command (to load the intermediate TSVs into a DB) and `curl` (for `make download`)
 
-```toml
-[project]
-dependencies = ["mediawiki-tools"]
+## Installation
 
-[tool.uv.sources]
-mediawiki-tools = { path = "../../repos/mediawiki-tools", editable = true }
+### As a library
+
+To use mediawiki-tools as a library in your project:
+
+```bash
+uv add https://github.com/7shi/mediawiki-tools.git
 ```
 
-The CLI is `uv run mediawiki-tools <COMMAND>`; `--help` on each command shows its options.
+### As a command
+
+To install the `mediawiki-tools` command once, independent of any project:
+
+```bash
+uv tool install git+https://github.com/7shi/mediawiki-tools.git
+```
+
+### For development
+
+To download and develop the project (the `Makefile` for dumps and DBs is part of the repository):
+
+```bash
+git clone https://github.com/7shi/mediawiki-tools.git
+cd mediawiki-tools
+uv sync
+```
+
+## Usage
+
+The CLI is `mediawiki-tools <COMMAND>` (`uv run mediawiki-tools <COMMAND>` inside a project that depends on it); `--help` on each command shows its options.
 
 | Command | Purpose |
 |---|---|
