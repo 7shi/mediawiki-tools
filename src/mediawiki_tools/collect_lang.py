@@ -1,5 +1,6 @@
 import argparse, bz2, io, re, sys, xml.etree.ElementTree as ET
 from . import mediawiki_parse
+from .wiktionary.etymology import extract_etymology
 
 HELP = "collect Wiktionary language sections"
 
@@ -8,10 +9,13 @@ def build_parser(add_help=True):
         prog="mediawiki-tools collect-lang", description=HELP, add_help=add_help)
     parser.add_argument("db")
     parser.add_argument("langs", nargs="+", metavar="Language")
+    parser.add_argument("--etymology", action="store_true",
+                        help="keep only Etymology sections (enwiktionary layout); pages without one are dropped."
+                             " Output goes to <Language>.etymology.txt")
     return parser
 
 def langtext(args):
-    langs, names, target, pos, length = args
+    langs, names, target, pos, length, etymology = args
     with open(target, "rb") as f:
         f.seek(pos)
         bz2data = f.read(length)
@@ -22,7 +26,11 @@ def langtext(args):
         if ns != 0: continue
         for lang, text2 in mediawiki_parse.splittext(pattern, text):
             if (l := names.get(lang, None)):
-                result[l].append((title, "".join(text2).strip()))
+                body = "".join(text2).strip()
+                if etymology:
+                    body = extract_etymology(body)
+                    if not body: continue
+                result[l].append((title, body))
     return result
 
 def run(args):
@@ -69,12 +77,12 @@ def run(args):
         cur, pos, length = 0, 0, 0
         for sid, r in sorted(sids.items(), key=lambda x:x[0]):
             if cur != sid or length > 10_000_000:
-                poslens.append((langs, names, target, pos, length))
+                poslens.append((langs, names, target, pos, length, args.etymology))
                 pos = r[1]
                 length = 0
             length += r[2]
             cur = sid + 1
-        if length: poslens.append((langs, names, target, pos, length))
+        if length: poslens.append((langs, names, target, pos, length, args.etymology))
         sys.stderr.write(f" {len(poslens):,}\n")
 
     langdata = {}
@@ -93,7 +101,8 @@ def run(args):
         ld = langdata[lang]
         sys.stderr.write(f"{lang}: {len(ld):,}\n")
         ld.sort(key=lambda x:x[0])
-        with open(f"{lang}.txt", "w", encoding="utf-8") as f:
+        suffix = ".etymology.txt" if args.etymology else ".txt"
+        with open(f"{lang}{suffix}", "w", encoding="utf-8") as f:
             for i, (_, (title, text)) in enumerate(ld):
                 if i > 0: f.write("\n")
                 f.write(f"<!-- <title>{title}</title> -->\n\n{text}\n")

@@ -1,0 +1,198 @@
+"""Tests for mediawiki_tools.wiktionary on synthetic wikitext (no dump or DB needed)."""
+import sqlite3
+
+from mediawiki_tools import search_title
+from mediawiki_tools.wiktionary import Languages, Resolver, etym_sections, etym_text, norm, section
+from mediawiki_tools.wiktionary import templates as T
+from mediawiki_tools.wiktionary.etymology import extract_etymology
+
+
+class FakePage:
+    def __init__(self, text):
+        self.text = text
+
+
+class FakeDB(dict):
+    """title -> wikitext, answering db[title] like mediawiki.DB."""
+
+    def __getitem__(self, title):
+        return FakePage(dict.__getitem__(self, title)) if title in self else None
+
+
+class FakeWikt:
+    """Wiktionary stand-in: lookup(title, heading) over a dict of pages."""
+
+    def __init__(self, pages):
+        self.db = FakeDB(pages)
+
+    def lookup(self, title, heading):
+        p = self.db[title]
+        if p is None: return None, None
+        if title.startswith("Reconstruction:"): return title, p.text
+        sec = section(p.text, heading)
+        return (title, sec) if sec else (None, None)
+
+
+MODULES = {
+    "Module:languages/code to canonical name": 'return {\n\t["la"] = "Latin",\n\t["en"] = "English",\n'
+        '\t["ine-pro"] = "Proto-Indo-European",\n\t["itc-pro"] = "Proto-Italic",\n\t["cel-gau"] = "Gaulish",\n}\n',
+    "Module:etymology languages/code to canonical name": 'return {\n\t["la-vul"] = "Vulgar Latin",\n'
+        '\t["xtg"] = "Transalpine Gaulish",\n}\n',
+    "Module:languages/data/exceptional": 'local m = {}\n\nm["ine-pro"] = {\n\t"Proto-Indo-European",\n'
+        '\t37178,\n\t"ine",\n\t"Latn",\n\ttype = "reconstructed",\n}\n\nreturn m\n',
+    "Module:etymology languages/data": 'local m = {}\n\nm["la-vul"] = {\n\t"Vulgar Latin",\n\t37560,\n'
+        '\t"la",\n}\n\nm["xtg"] = {\n\t"Transalpine Gaulish",\n\t29977,\n\t"cel-gau",\n}\n\nreturn m\n',
+}
+
+
+class TestTemplates:
+    def test_flat_takes_innermost_templates(self):
+        text = "From {{inh|en|enm|hert}}, {{m|la|cor|t={{gloss|heart}}}}."
+        assert T.flat(text) == [("inh", "en|enm|hert"), ("gloss", "heart")]
+
+    def test_positional_drops_named(self):
+        assert T.positional("en|la|cor|t=heart| pos=n ") == ["en", "la", "cor"]
+
+    def test_split_args(self):
+        assert T.split_args("ga|/ɾˠiː/|a=Connacht") == (["ga", "/ɾˠiː/"], {"a": "Connacht"})
+
+    def test_strip_nested(self):
+        assert T.strip_nested("a{{x|{{y}}}}b{{z}}") == "ab"
+
+    def test_sources_falls_back_to_display_term(self):
+        text = "{{inh|fr|la|cor}} {{der|fr|la||cordis}} {{bor|en|fr|cœur}} {{m|la|x}}"
+        assert T.sources(text, "fr") == [("inh", "la", "cor"), ("der", "la", "cordis")]
+
+    def test_parse_nested(self):
+        text = "{{IPA|ga|/kʲɾʲiː/|a={{accent|Connacht}}}} and {{l|en|[[heart|hearts]]}}"
+        ts = T.parse(text)
+        assert [t.name for t in ts] == ["IPA", "l"]
+        assert ts[0].positional == ["ga", "/kʲɾʲiː/"] and ts[0].named == {"a": "{{accent|Connacht}}"}
+        assert ts[1].arg(2) == "[[heart|hearts]]" and ts[1].arg(3) == ""
+        assert [t.name for t in T.parse(text, recursive=True)] == ["IPA", "accent", "l"]
+
+    def test_form_of(self):
+        m = T.FORM_OF.search("# {{lenition of|sga|cride}}")
+        assert (m[1], m[2]) == ("sga", "cride")
+
+
+ENTRY = """==Latin==
+
+===Etymology 1===
+From {{inh|la|itc-pro|*kord}}, from {{inh|la|ine-pro|*ḱḗr}}.
+
+====Noun====
+{{la-noun|cor<3>}}
+
+===Etymology 2===
+Unrelated.
+
+==English==
+"""
+
+
+class TestSections:
+    def test_section(self):
+        assert section(ENTRY, "English") == "==English==\n"
+        assert section(ENTRY, "Latin").startswith("==Latin==\n\n===Etymology 1===")
+        assert section(ENTRY, "French") is None
+
+    def test_etym_sections_include_subsections(self):
+        secs = etym_sections(ENTRY)
+        assert len(secs) == 2
+        assert "====Noun====" in secs[0] and "Unrelated." in secs[1] and "English" not in secs[1]
+
+    def test_etym_text_drops_other_subsections(self):
+        et = etym_text(ENTRY)
+        assert "itc-pro" in et and "la-noun" not in et and "Unrelated." in et
+
+    def test_extract_etymology(self):
+        body = "===Etymology===\nFrom x.\n\n===Noun===\n{{head}}\n\n===Etymology 2===\nFrom y."
+        assert extract_etymology(body) == "===Etymology===\nFrom x.\n\n===Etymology 2===\nFrom y."
+        assert extract_etymology("===Noun===\n{{head}}") == ""
+
+    def test_norm(self):
+        assert norm("*ḱḗr-") == "ker" and norm("Ā·b") == "ab"
+
+
+class TestLanguages:
+    def test_names_parents_and_headings(self):
+        L = Languages(FakeDB(MODULES))
+        assert L.name("xtg") == "Transalpine Gaulish" and L.heading("xtg") == "Gaulish"
+        assert L.parent("la-vul") == "la" and L.heading("la-vul") == "Latin"
+        assert L.code("Latin") == "la" and L.name("zz") is None
+
+    def test_reconstructed(self):
+        L = Languages(FakeDB(MODULES))
+        assert L.is_reconstructed("ine-pro") and L.is_reconstructed("itc-pro")  # type / -pro
+        assert not L.is_reconstructed("la")
+        assert L.title("ine-pro", "*ḱḗr") == "Reconstruction:Proto-Indo-European/ḱḗr"
+        assert L.title("la", "cor") == "cor"
+
+    def test_extra_names(self):
+        L = Languages(FakeDB(MODULES), extra={"cel-gae-pro": "Proto-Goidelic"})
+        assert L.heading("cel-gae-pro") == "Proto-Goidelic"
+
+
+PAGES = dict(MODULES, **{
+    "cor": ENTRY,
+    "cordis": "==Latin==\n\n===Noun===\n# {{inflection of|la|cor||gen|s}}\n",
+    "Reconstruction:Proto-Italic/kord": "===Etymology===\nFrom {{inh|itc-pro|ine-pro|*ḱḗr}}.\n\n"
+                                        "====Descendants====\n* {{desc|la|cor}}\n",
+    "Reconstruction:Proto-Indo-European/ḱḗr": "====Descendants====\n* {{l|itc-pro|*kord}}\n"
+                                              "** {{desc|la|cor}}\n* {{desc|en|heart}}\n",
+})
+
+
+class TestResolver:
+    def resolver(self, codes=None):
+        w = FakeWikt(PAGES)
+        return Resolver(w, Languages(w.db), codes)
+
+    def test_get_and_codes(self):
+        r = self.resolver()
+        assert r.get("la", "cor")[0] == "cor"
+        assert r.get("ine-pro", "*ḱḗr")[0] == "Reconstruction:Proto-Indo-European/ḱḗr"
+        assert r.get("la", "cōr")[0] == "cor"  # macron dropped on retry
+        assert self.resolver(codes={"en"}).get("la", "cor") == (None, None)
+
+    def test_lemma(self):
+        r = self.resolver()
+        t, body = r.get("la", "cordis")
+        assert r.lemma("la", t, body)[0] == "cor"
+
+    def test_ancestors(self):
+        r = self.resolver()
+        _, body = r.get("la", "cor")
+        assert r.ancestors("la", body) == [("itc-pro", "*kord"), ("ine-pro", "*ḱḗr")]
+
+    def test_reach_follows_reconstructed_descendant_lines(self):
+        r = self.resolver()
+        got = r.reach("ine-pro", "*ḱḗr", 2)
+        assert {("itc-pro", "kord"), ("la", "cor"), ("en", "heart")} <= got
+
+
+class TestSearchTitle:
+    def make_db(self, path):
+        conn = sqlite3.connect(path)
+        conn.executescript("""
+            CREATE TABLE pages(id INTEGER PRIMARY KEY, sid INTEGER, ns INTEGER, redirect INTEGER, title TEXT);
+            CREATE TABLE idlang(id INTEGER, lid INTEGER);
+            CREATE TABLE langname(lid INTEGER, no INTEGER, name TEXT);
+            INSERT INTO pages VALUES (1, 0, 0, 0, 'beirid'), (2, 0, 0, 0, 'Ériu'), (3, 0, 0, 0, 'beir'),
+                (4, 0, 118, 0, 'Reconstruction:Proto-Celtic/wīros');
+            INSERT INTO idlang VALUES (1, 1), (2, 1), (3, 2);
+            INSERT INTO langname VALUES (1, 0, 'Old Irish'), (2, 0, 'Irish');
+        """)
+        conn.commit(); conn.close()
+
+    def test_search(self, tmp_path):
+        db = tmp_path / "x.db"
+        self.make_db(db)
+        assert dict(search_title.search(db, ["eriu", "beiri", "bei"], "Old Irish")) == {
+            "eriu": ["Ériu"], "beiri": ["~beirid"], "bei": []}
+        assert dict(search_title.search(db, ["wiros"], "Reconstruction:Proto-Celtic")) == {
+            "wiros": ["Reconstruction:Proto-Celtic/wīros"]}
+
+    def test_key(self):
+        assert search_title.key("Þórr-·") == "thorr"

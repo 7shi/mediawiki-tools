@@ -1,0 +1,190 @@
+"""Etymology sections, ancestor chains and descendant traversal on the English Wiktionary."""
+import re, unicodedata
+
+from . import templates as T
+from .langs import Languages
+from .page import Wiktionary
+
+HEADING = re.compile(r"^(=+)\s*(.*?)\s*=+\s*$")
+
+
+def norm(s):
+    """Comparison key for terms: no diacritics, lowercase, no leading `*`, no edge hyphens, no `·`."""
+    s = unicodedata.normalize("NFD", s)
+    s = "".join(c for c in s if not unicodedata.combining(c))
+    return s.lower().strip().lstrip("*").strip("-").replace("·", "")
+
+
+def _strip_marks(s, marks):
+    return unicodedata.normalize("NFC", "".join(c for c in unicodedata.normalize("NFD", s) if c not in marks))
+
+
+def etym_sections(text):
+    """Bodies of the Etymology (N) sections of a language section, subsections included."""
+    secs, cur = [], None
+    for line in text.split("\n"):
+        m = HEADING.match(line)
+        if m and m[2].startswith("Etymology"):
+            cur = []; secs.append(cur); continue
+        if m and len(m[1]) <= 2: cur = None  # language heading
+        if cur is not None: cur.append(line)
+    return ["\n".join(x) for x in secs]
+
+
+def etym_text(text):
+    """Text of the Etymology subsections only (other subsections dropped)."""
+    out, on = [], False
+    for line in text.split("\n"):
+        m = HEADING.match(line)
+        if m: on = m[2].startswith("Etymology")
+        elif on: out.append(line)
+    return "\n".join(out)
+
+
+def extract_etymology(text):
+    """Etymology headings and bodies of a language section (as written by collect-lang), or ""."""
+    keep, on = [], False
+    for line in text.split("\n"):
+        h = HEADING.match(line)
+        if h:
+            on = h[2].startswith("Etymology")
+            if on: keep.append(line)
+            continue
+        if on: keep.append(line)
+    return "\n".join(keep).strip()
+
+
+class Resolver:
+    """Follows etymology and descendant links between entries.
+
+    `codes` restricts the languages whose entries are fetched (None: all languages).
+    Results of `get` are cached.
+    """
+
+    # Combining marks tried away when a linked term is not found as written
+    # (links often carry macrons/breves or accents that page titles lack).
+    STRIP_SECTION = ("̄̆", "̄̆́̀̃")
+    STRIP_RECONSTRUCTED = "̀́̂̃̏̑"  # tones/accents (e.g. Proto-Slavic)
+
+    def __init__(self, wikt=None, langs=None, codes=None):
+        self.wikt = wikt or Wiktionary()
+        self.langs = langs or Languages(self.wikt.db)
+        self.codes = codes
+        self.cache = {}
+
+    def known(self, code):
+        """True if entries of `code` are fetched."""
+        return (self.codes is None or code in self.codes) and self.langs.heading(code) is not None
+
+    def is_reconstructed(self, code):
+        return self.langs.is_reconstructed(code)
+
+    def get(self, code, term):
+        """(title, text) of the entry of a term: the language section, or the whole Reconstruction page.
+        (None, None) if not found or the language is not known."""
+        recon = self.known(code) and self.is_reconstructed(code)
+        term = term.strip().lstrip("*") if recon else term.strip()
+        term = re.sub(r"\[\[|\]\]", "", term)
+        key = (code, term)
+        if key not in self.cache:
+            t, body = None, None
+            if not self.known(code):
+                pass
+            elif recon:
+                prefix = f"Reconstruction:{self.langs.heading(code)}/"
+                t, body = self.wikt.lookup(prefix + term, "")
+                if body is None:
+                    t2 = _strip_marks(term, self.STRIP_RECONSTRUCTED)
+                    if t2 != term: t, body = self.wikt.lookup(prefix + t2, "")
+            else:
+                heading = self.langs.heading(code)
+                t, body = self.wikt.lookup(term, heading)
+                if body is None:
+                    for marks in self.STRIP_SECTION:
+                        t, body = self.wikt.lookup(_strip_marks(term, marks), heading)
+                        if body: break
+            self.cache[key] = (t, body)
+        return self.cache[key]
+
+    def lemma(self, code, title, text, depth=0):
+        """Follow form-of templates (inflected forms, alternative spellings) to the lemma
+        when the entry has no etymology of its own."""
+        if depth < 3 and not etym_text(text).strip():
+            m = T.FORM_OF.search(text)
+            if m and m[1] == code:
+                t, body = self.get(code, m[2])
+                if body: return self.lemma(code, t, body, depth + 1)
+        return title, text
+
+    def ancestors(self, code, text, depth=0, etym_no=None, target="ine-pro"):
+        """Ancestor chain [(code, term), ...] from the inh/der/bor templates of an entry.
+
+        Some entries (e.g. Welsh) give the whole chain in one etymology, so all source templates whose
+        first argument is `code` are collected in order. With several etymologies, `etym_no` (1-based)
+        selects one; otherwise the first one with such a template is used. If `target` is not reached,
+        a {{root}} / {{PIE word}} link to it is used, and then the page of the last ancestor is followed.
+        """
+        secs = etym_sections(text)
+        if etym_no and len(secs) >= etym_no:
+            et = etym_text("===Etymology===\n" + secs[etym_no - 1])
+        elif len(secs) > 1:
+            et = None
+            for sec in secs:
+                e = etym_text("===Etymology===\n" + sec)
+                if any(n.strip() in T.SOURCE and [x.strip() for x in a.split("|")][:1] == [code]
+                       for n, a in T.flat(e)):
+                    et = e; break
+            if et is None: et = etym_text("===Etymology===\n" + secs[0])
+        else:
+            et = etym_text(text)
+        chain = []
+        for name, args in T.flat(et):
+            if name.strip() in T.SOURCE:
+                p = [x.strip() for x in args.split("|") if "=" not in x]
+                if len(p) >= 3 and p[0] == code:
+                    term = p[2] or (p[3] if len(p) > 3 else "")
+                    if term and term != "-" and (p[1], term) not in chain: chain.append((p[1], term))
+        if not any(c == target for c, _ in chain):
+            for name, args in T.flat(et):
+                p = [x.strip() for x in args.split("|") if "=" not in x]
+                if name.strip() == "root" and len(p) >= 3 and p[1] == target:
+                    chain.append((target, p[2])); break
+                if target == "ine-pro" and name.strip() == "PIE word" and len(p) >= 2:
+                    chain.append((target, "*" + p[1])); break
+        if depth < 6 and not any(c == target for c, _ in chain):
+            for c, t in reversed(chain):
+                _, body = self.get(c, t)
+                if body:
+                    more = self.ancestors(c, body, depth + 1, target=target)
+                    chain += [x for x in more if x not in chain]
+                    break
+        return chain
+
+    def reach(self, code, term, depth, allowed=None):
+        """Breadth-first set of (code, norm(term)) linked from an entry, following
+        {{desc}}/{{desctree}} and reconstructed terms in descendant lists (`*` lines) down to `depth`.
+        `allowed` restricts the languages followed (links of other languages are still collected)."""
+        out, seen = set(), {(code, term)}
+        frontier = [(code, term)]
+        for d in range(depth + 1):
+            nxt = []
+            for c0, t0 in frontier:
+                _, body = self.get(c0, t0)
+                if not body: continue
+                for line in body.split("\n"):
+                    desc_line = line.startswith("*")
+                    for name, args in T.flat(line):
+                        name = name.strip()
+                        p = T.positional(args)
+                        if name in T.LINK and len(p) >= 2: c, t = p[0], p[1]
+                        elif name in T.SOURCE and len(p) >= 3: c, t = p[1], p[2]
+                        else: continue
+                        for tt in t.split(","):
+                            tt = tt.strip()
+                            if not tt: continue
+                            out.add((c, norm(tt)))
+                            follow = (name in T.DESCENDANT or (desc_line and self.is_reconstructed(c))) and self.known(c)
+                            if follow and (allowed is None or c in allowed) and (c, tt) not in seen:
+                                seen.add((c, tt)); nxt.append((c, tt))
+            frontier = nxt
+        return out

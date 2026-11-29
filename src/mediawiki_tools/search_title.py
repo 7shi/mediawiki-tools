@@ -1,15 +1,62 @@
-import argparse, sqlite3, sys
+import argparse, sqlite3, sys, unicodedata
 
-HELP = "aggregate title prefixes"
+HELP = "aggregate title prefixes, or search titles ignoring diacritics"
+
+# Letters folded to ASCII before diacritics are removed
+FOLD = {"þ": "th", "Þ": "Th", "ð": "dh", "Ð": "Dh", "æ": "ae", "Æ": "Ae", "ǣ": "ae", "œ": "oe",
+        "ŋ": "ng", "ƕ": "hw", "ß": "ss", "ə": "e", "ʷ": "w", "ʰ": "h", "₁": "1", "₂": "2", "₃": "3",
+        "ʔ": "", "ł": "l", "ı": "i", "ø": "o"}
+
+def key(s):
+    """Search key: no diacritics, lowercase, without `·`, `*`, hyphens and spaces."""
+    s = unicodedata.normalize("NFC", s)
+    s = "".join(FOLD.get(c, c) for c in s)
+    s = unicodedata.normalize("NFD", s)
+    s = "".join(c for c in s if not unicodedata.combining(c))
+    return "".join(c for c in s.lower() if c not in "·*-‑ ")
 
 def build_parser(add_help=True):
     parser = argparse.ArgumentParser(
         prog="mediawiki-tools search-title", description=HELP, add_help=add_help)
     parser.add_argument("db")
+    parser.add_argument("terms", nargs="*", metavar="TERM",
+                        help="terms to search; without terms, prefix counts are written to search-title.tsv")
+    parser.add_argument("-l", "--lang", metavar="LANGUAGE",
+                        help="restrict to pages with this level-2 heading (Wiktionary language), "
+                             "or to titles under a prefix such as 'Reconstruction:Proto-Celtic'")
     return parser
+
+def search(db, terms, lang=None):
+    """Yield (term, hits). Exact key matches are returned as titles; otherwise up to 8 near prefix
+    matches (key at most 2 letters longer) prefixed with `~`."""
+    with sqlite3.connect(db) as conn:
+        if lang and ":" in lang:
+            prefix = lang.rstrip("/") + "/"
+            rows = conn.execute("SELECT title FROM pages WHERE title >= ? AND title < ?",
+                                (prefix, prefix[:-1] + "0"))
+            titles = {t: t[len(prefix):] for (t,) in rows}
+        elif lang:
+            r = conn.execute("SELECT lid FROM langname WHERE name = ?", (lang,)).fetchone()
+            if not r: raise SystemExit(f"language not found: {lang}")
+            titles = {t: t for (t,) in conn.execute(
+                "SELECT title FROM pages JOIN idlang ON pages.id = idlang.id WHERE lid = ? AND ns = 0", r)}
+        else:
+            titles = {t: t for (t,) in conn.execute("SELECT title FROM pages WHERE ns = 0")}
+    idx = {}
+    for t, short in titles.items(): idx.setdefault(key(short), []).append(t)
+    for w in terms:
+        k = key(w)
+        hits = idx.get(k, [])
+        if not hits:
+            hits = ["~" + t for kk, ts in idx.items() if kk.startswith(k) and len(kk) <= len(k) + 2 for t in ts][:8]
+        yield w, hits
 
 def run(args):
     db = args.db
+    if args.terms:
+        for w, hits in search(db, args.terms, args.lang):
+            print(f"{w}\t{' | '.join(hits)}")
+        return
     titles = {}
     with open(db, "rb") as f: pass
     with sqlite3.connect(db) as conn:

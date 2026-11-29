@@ -1,0 +1,128 @@
+"""Template parsing for enwiktionary wikitext.
+
+Two levels are provided:
+
+- `flat(text)`: innermost templates only (no `{{` or `}}` inside), as (name, argument string) pairs.
+  This is fast and enough for most etymology and descendant templates.
+- `parse(text)`: top-level templates with nesting, as `Template` objects whose arguments
+  are split without breaking at `|` inside nested templates or links.
+"""
+import re
+from dataclasses import dataclass, field
+
+from ..mediawiki_parse import split_toplevel
+
+FLAT = re.compile(r"\{\{([^{}|]+)\|([^{}]*)\}\}")
+
+# Templates whose 2nd/3rd arguments are a source language and term: {{inh|en|enm|term}}
+SOURCE = {"inh", "inh+", "der", "der+", "bor", "bor+", "lbor", "slbor", "obor", "ubor", "learned borrowing"}
+INHERITED = {"inh", "inh+"}
+BORROWED = {"bor", "bor+", "lbor", "slbor", "obor", "ubor", "learned borrowing"}
+# Templates whose 1st/2nd arguments are a language and term: {{m|la|term}}
+LINK = {"cog", "cognate", "m", "l", "ll", "desc", "desctree", "noncog", "m+", "l-self", "mention", "link", "affix", "root"}
+DESCENDANT = {"desc", "desctree"}
+# Form-of templates: {{plural of|en|term}} -> (code, lemma)
+FORM_OF = re.compile(r"\{\{(?:alt sp|alt form|alternative form of|alternative spelling of|inflection of|infl of|"
+                     r"plural of|genitive of|form of|verbal noun of|alt sp of|superseded spelling of|"
+                     r"obsolete spelling of|lenition of|eclipsis of|soft mutation of|nasal mutation of|"
+                     r"aspirate mutation of|h-prothesis of)\|([^|{}]+)\|([^|{}]+)")
+
+
+def flat(text):
+    """[(name, argument string)] of the innermost templates that have arguments."""
+    return FLAT.findall(text)
+
+
+def positional(argstr):
+    """Positional arguments of an argument string (named `k=v` ones dropped, URLs kept)."""
+    ps = [p for p in argstr.split("|") if "=" not in p or p.startswith("http")]
+    return [p.strip() for p in ps]
+
+
+def split_args(argstr):
+    """(positional, named) arguments of an argument string without nested templates."""
+    pos, kw = [], {}
+    for x in argstr.split("|"):
+        if "=" in x and re.match(r"^\w+=", x.strip()):
+            k, v = x.split("=", 1); kw[k.strip()] = v.strip()
+        else:
+            pos.append(x.strip())
+    return pos, kw
+
+
+def strip_nested(s):
+    """Remove all (nested) templates from s."""
+    while True:
+        t = re.sub(r"\{\{[^{}]*\}\}", "", s)
+        if t == s: return s
+        s = t
+
+
+def source(name, argstr, code):
+    """(template name, source code, source term) if this is an etymology template of `code`, else None.
+    The term falls back to the display argument when the term is empty: {{der|en|la||alt}}."""
+    name = name.strip()
+    if name not in SOURCE: return None
+    p = [x.strip() for x in argstr.split("|") if "=" not in x]
+    if len(p) >= 3 and p[0] == code:
+        t = p[2] or (p[3] if len(p) > 3 else "")
+        if t: return name, p[1], t
+    return None
+
+
+def sources(text, code):
+    """[(template name, source code, source term)] of the etymology templates of `code` in text."""
+    return [s for n, a in flat(text) if (s := source(n, a, code))]
+
+
+@dataclass
+class Template:
+    name: str
+    positional: list = field(default_factory=list)
+    named: dict = field(default_factory=dict)
+    raw: str = ""
+
+    def arg(self, i, default=""):
+        """1-based positional argument, like {{{1}}}."""
+        return self.positional[i - 1] if 0 < i <= len(self.positional) else default
+
+
+def _spans(text):
+    """(start, end) of each top-level {{...}} in text (balanced braces)."""
+    i, n = 0, len(text)
+    while (i := text.find("{{", i)) >= 0:
+        depth, j = 0, i
+        while j < n:
+            if text.startswith("{{", j): depth += 1; j += 2
+            elif text.startswith("}}", j):
+                depth -= 1; j += 2
+                if depth == 0: break
+            else: j += 1
+        if depth: return  # unbalanced: stop
+        yield i, j
+        i = j
+
+
+def parse_one(raw):
+    """Parse one `{{name|...}}` string into a Template."""
+    parts = split_toplevel(raw[2:-2])
+    t = Template(parts[0].strip(), raw=raw)
+    for p in parts[1:]:
+        k, eq, v = p.partition("=")
+        if eq and re.fullmatch(r"\s*[\w -]+\s*", k) and "{{" not in k and "[[" not in k:
+            t.named[k.strip()] = v.strip()
+        else:
+            t.positional.append(p.strip())
+    return t
+
+
+def parse(text, recursive=False):
+    """Top-level templates of text (nesting allowed) as Template objects, in order.
+    With recursive=True, templates nested in arguments follow their parent."""
+    out = []
+    for i, j in _spans(text):
+        t = parse_one(text[i:j])
+        out.append(t)
+        if recursive:
+            out += parse(text[i + 2:j - 2], True)
+    return out
