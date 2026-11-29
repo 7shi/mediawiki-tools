@@ -1,6 +1,6 @@
 [project]
 name = "mediawiki-tools"
-version = "0.5.0"
+version = "0.6.0"
 description = "Tools for indexing and extracting pages from Wikipedia/Wiktionary multistream dumps"
 readme = "README.md"
 authors = [
