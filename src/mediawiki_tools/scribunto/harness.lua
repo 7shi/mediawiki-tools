@@ -7,6 +7,7 @@
 --                   are loaded from there
 --   cfg.source      function(name) -> source of Module:<name>, or nil if the module does not exist
 --   cfg.namespaces  {id = name} of the wiki (siteinfo of the dump)
+--   cfg.lang        language code of the wiki (mw.getContentLanguage():getCode())
 --   cfg.per_page    module names to reload when the current page changes (they read the page name at load time)
 -- mw.* only covers what the modules in use need; extend it when a module needs more.
 
@@ -49,6 +50,16 @@ return function(cfg)
 			return type(code) == "string" and code:match("^%l%l%l?[%l%d%-]*$") ~= nil
 		end,
 	}
+	-- The content language has only case functions, without language-specific rules
+	local content_language = {
+		getCode = function() return cfg.lang end,
+		lc = function(_, s) return mw.ustring.lower(s) end,
+		uc = function(_, s) return mw.ustring.upper(s) end,
+		lcfirst = function(_, s) return mw.ustring.lower(mw.ustring.sub(s, 1, 1)) .. mw.ustring.sub(s, 2) end,
+		ucfirst = function(_, s) return mw.ustring.upper(mw.ustring.sub(s, 1, 1)) .. mw.ustring.sub(s, 2) end,
+	}
+	function mw.language.getContentLanguage() return content_language end
+	mw.getContentLanguage = mw.language.getContentLanguage
 
 	-- mw.site.namespaces from the dump's siteinfo: keyed by id (for pairs), also indexed by name
 	local namespaces, ns_by_name = {}, {}

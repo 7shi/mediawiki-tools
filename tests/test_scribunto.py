@@ -32,6 +32,10 @@ function p.args(frame)
     return table.concat({frame.args[1] or "", parent[1] or "", parent[2] or "", parent.k or ""}, "|")
 end
 function p.page() return mw.loadData("Module:page").name end
+function p.lang(s)
+    local l = mw.getContentLanguage()
+    return l:getCode() .. "|" .. l:ucfirst(s) .. "|" .. l:lcfirst(l:uc(s))
+end
 return p
 """,
     "sub/u": 'return {v = "U"}',
@@ -80,6 +84,10 @@ def test_title(lua):
     # namespace prefixes are resolved; subpages only outside the main namespace
     assert lua.invoke("t", "title", "Module:x/y") == "Module|x/y|y|828"
     assert lua.invoke("t", "title", "a/b") == "|a/b|a/b|0"
+
+
+def test_content_language(lua):
+    assert lua.call("t", "lang", "éa") == "en|Éa|éA"
 
 
 def test_per_page():

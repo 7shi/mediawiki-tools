@@ -135,7 +135,7 @@ lua.invoke("sga-IPA", "show", "fer", "fi0nd")     # {{sga-IPA|fi0nd}} on the pag
   - The source is the `wmf/<version>` branch, where `<version>` is the MediaWiki version that generated the dump (`<generator>` in the siteinfo, e.g. `1.47.0-wmf.4`).
 - **The environment**: `mw.*` covers only what the modules in use need.
   - `mw.title` resolves namespace prefixes with the dump's namespaces, but pages have no content (`getContent()` is nil).
-  - `mw.language` only checks the shape of language codes.
+  - `mw.language` only checks the shape of language codes; the content language (`mw.getContentLanguage()`) has the wiki's code and case functions (`lc`, `uc`, `lcfirst`, `ucfirst`) without language-specific rules.
   - Parser functions and templates called from Lua expand to `""`.
   - Modules that read the page name when they are loaded (`Module:headword/data`, `Module:headword/page`) are reloaded when the page changes (`per_page=`).
   - Extend `harness.lua` when a module needs more.

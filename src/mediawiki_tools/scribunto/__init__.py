@@ -144,6 +144,7 @@ class Scribunto:
             "lualib": Path(lualib).as_posix().rstrip("/") + "/",  # Lua accepts / on Windows too
             "source": self.source,
             "namespaces": self.rt.table_from(namespaces),
+            "lang": (re.match(r"[a-z-]+?(?=wik)", wiki) or ["en"])[0],
             "per_page": self.rt.table_from(list(per_page)),
         }))
 

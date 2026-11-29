@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `mw.getContentLanguage()` (`mw.language.getContentLanguage()`) in the Lua environment: the wiki's language
+  code and case functions (used by Module:cel-verbs, for example)
+
 ## [0.2.1] - 2026-11-29
 
 ### Added
