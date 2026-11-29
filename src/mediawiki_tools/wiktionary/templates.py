@@ -50,6 +50,11 @@ def split_args(argstr):
     return pos, kw
 
 
+def strip_links(s):
+    """`s` without the `[[` `]]` of wiki links: "[[nuit]]" -> "nuit" (piped links are kept as is)."""
+    return re.sub(r"\[\[|\]\]", "", s)
+
+
 def strip_nested(s):
     """Remove all (nested) templates from s."""
     while True:
@@ -78,6 +83,25 @@ def sources(text, code=None, links=()):
     """[(template name, source code, source term)] of the etymology templates of `code` in text
     (any language if None), plus the templates named in `links` (see `source`)."""
     return [s for n, a in flat(text) if (s := source(n, a, code, links))]
+
+
+ETYMON = {"ety", "etymon"}
+
+
+def etymons(text, code=None):
+    """[(mode, source code, source term)] of the {{ety}} / {{etymon}} templates of `code` in text (any language
+    if None): {{ety|fr|:bor|la-med:cordiālis}} -> ("bor", "la-med", "cordiālis"). A `:mode` argument applies to
+    the `code:term` arguments after it; inline modifiers (`<id:...>`, `<t:...>`) are dropped."""
+    out = []
+    for t in parse(text, recursive=True):
+        if t.name not in ETYMON or (code is not None and t.arg(1) != code): continue
+        mode = ""
+        for a in t.positional[1:]:
+            if a.startswith(":"): mode = a[1:].strip()
+            elif ":" in a:
+                c, term = a.split(":", 1)
+                out.append((mode, c.strip(), re.sub(r"<[^<>]*>", "", term).strip()))
+    return out
 
 
 def kind(name):

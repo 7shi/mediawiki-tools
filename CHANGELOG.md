@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `wikt-entry` command: one language's entry of a term on the English Wiktionary (`-e` Etymology only,
+  `-s` matching subsections)
+- `wikt-cites` command: the entries of one language whose etymology cites a term, with the citing template
+  and the relation (inherited, borrowed, derived)
+- `docs/research-workflow.md`: researching words interactively with these commands
+- `wiktionary.pron`: `ipa_templates()` ({{IPA}} transcriptions and their accent qualifiers), `select_ipa()`
+  (choose one by dialect) and `pron_scopes()` (where to look for one etymology's pronunciation)
+- `wiktionary.modules`: a shared `Scribunto` instance (`scribunto()`) and `translit()` (Module:<code>-translit)
+- `wiktionary.etymology.relation()`: inherited / borrowed / derived from given parent languages
+- `wiktionary.page.subsections()`, `wiktionary.etymology.cognates()`, `wiktionary.templates.strip_links()`,
+  `wiktionary.templates.etymons()` ({{ety}} / {{etymon}})
+
+### Changed
+
+- `wiktionary.etymology.strip_marks()` is public (was `_strip_marks`)
+
 ## [0.3.0] - 2026-11-29
 
 ### Added

@@ -133,3 +133,12 @@ def test_module_file():
     assert module_file("100%!") == "100%25%21.lua"
     # distinct on case-insensitive file systems
     assert module_file("JSON").lower() != module_file("Json").lower()
+
+
+@needs_db
+def test_wiktionary_helpers():
+    from mediawiki_tools.wiktionary import modules
+    if not lualib_dir(mediawiki_version(modules.scribunto().db), fetch=False).is_dir():
+        pytest.skip("lualib for the dump's MediaWiki version is not cached")
+    assert modules.translit("hi", "सपना") == "sapnā"
+    assert modules.scribunto() is modules.scribunto()

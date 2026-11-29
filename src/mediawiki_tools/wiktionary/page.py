@@ -4,6 +4,7 @@ import re
 from ..mediawiki import DB
 from ..paths import db_path
 
+HEADING = re.compile(r"^(=+)\s*(.*?)\s*=+\s*$")
 H2 = re.compile(r"^==\s*([^=].*?)\s*==\s*$")
 REDIRECT = re.compile(r"#REDIRECT\s*\[\[(.*?)(#.*)?\]\]", re.I)
 
@@ -16,6 +17,21 @@ def section(text, name):
         if m: on = (m[1] == name)
         if on: out.append(line)
     return "\n".join(out).strip() + "\n" if out else None
+
+
+def subsections(text, pattern):
+    """[(heading, body)] of the sections of any level whose heading matches the regular expression
+    `pattern` (`re.search`), e.g. `"Derived terms|Related terms"`. A body runs to the next heading."""
+    out, cur = [], None
+    for line in text.split("\n"):
+        m = HEADING.match(line)
+        if m:
+            cur = None
+            if re.search(pattern, m[2]):
+                cur = []; out.append((m[2], cur))
+        elif cur is not None:
+            cur.append(line)
+    return [(h, "\n".join(b)) for h, b in out]
 
 
 class Wiktionary:

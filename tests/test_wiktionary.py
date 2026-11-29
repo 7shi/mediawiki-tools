@@ -4,8 +4,9 @@ import sqlite3
 import pytest
 
 from mediawiki_tools import collect_lang, paths, search_title
-from mediawiki_tools.wiktionary import (Languages, Resolver, ReverseIndex, etym_sections, etym_text,
-                                        etymology_pages, norm, section)
+from mediawiki_tools.wiktionary import (Languages, Resolver, ReverseIndex, cognates, etym_sections, etym_text,
+                                        etymology_pages, ipa_templates, norm, pron_scopes, section,
+                                        select_ipa, strip_marks, subsections)
 from mediawiki_tools.wiktionary import templates as T
 from mediawiki_tools.wiktionary.etymology import extract_etymology
 
@@ -56,6 +57,14 @@ class TestTemplates:
 
     def test_positional_drops_named(self):
         assert T.positional("en|la|cor|t=heart| pos=n ") == ["en", "la", "cor"]
+
+    def test_etymons(self):
+        text = "{{etymon|fr|id=x|:inh|fro:a-<id:pre>|:bor|la:ab}} {{ety|en|:bor|fr:a}}"
+        assert T.etymons(text, "fr") == [("inh", "fro", "a-"), ("bor", "la", "ab")]
+        assert len(T.etymons(text)) == 3
+
+    def test_strip_links(self):
+        assert T.strip_links("[[nuit]], [[a|b]]") == "nuit, a|b"
 
     def test_split_args(self):
         assert T.split_args("ga|/ɾˠiː/|a=Connacht") == (["ga", "/ɾˠiː/"], {"a": "Connacht"})
@@ -125,6 +134,69 @@ class TestSections:
 
     def test_norm(self):
         assert norm("*ḱḗr-") == "ker" and norm("Ā·b") == "ab"
+
+    def test_strip_marks(self):
+        assert strip_marks("cōrdĭs", "\u0304") == "cordĭs"
+
+    def test_subsections(self):
+        text = ("==Latin==\n===Noun===\nx\n====Derived terms====\n* {{l|la|cordatus}}\n"
+                "====Related terms====\n* {{l|la|cordialis}}\n===References===\nr\n")
+        got = subsections(text, "Derived terms|Related terms")
+        assert [h for h, _ in got] == ["Derived terms", "Related terms"]
+        assert got[0][1] == "* {{l|la|cordatus}}" and "References" not in got[1][1]
+
+    def test_cognates(self):
+        text = ("===Etymology===\nCognate with {{cog|en|heart}}, {{cognate|de|Herz}}, {{cog|en|heart}}.\n"
+                "===Noun===\n{{cog|en|core}}\n")
+        assert cognates(text, ("en", "de", "nl")) == {"en": ["heart"], "de": ["Herz"], "nl": []}
+
+
+class TestRelation:
+    LA = {"la", "la-vul", "la-med"}
+
+    def test_inherited_borrowed_derived(self):
+        from mediawiki_tools.wiktionary import relation
+        coeur = "===Etymology===\n{{inh+|fr|frm|coeur}}, from {{inh|fr|fro|cuer}}, from {{inh|fr|la|cor}}."
+        courage = "===Etymology===\n{{inh|fr|fro|corage}}, from {{inh|fr|la-vul|*corāticum}}, from {{der|fr|la|cor}}."
+        en = "===Etymology===\n{{inh|en|enm|corage}}, from {{bor|en|fro|corage}}, from {{der|en|la|cor}}."
+        assert relation(coeur, "fr", self.LA) == relation(courage, "fr", self.LA) == "inherited"
+        assert relation(en, "en", self.LA) == "derived" and relation(en, "en", {"fro"}) == "borrowed"
+        assert relation("{{ety|fr|:bor|la-med:cordiālis}}", "fr", self.LA) == "borrowed"
+        assert relation(coeur, "fr", {"grc"}) is None
+
+    def test_term_selects_etymology_and_via(self):
+        from mediawiki_tools.wiktionary import relation
+        text = "===Etymology 1===\n{{bor|fr|la|chorus}}\n===Etymology 2===\n{{inh|fr|la|cor}}\n"
+        assert relation(text, "fr", self.LA) == "borrowed"
+        assert relation(text, "fr", self.LA, term="cor") == "inherited"
+        short = "{{inh|fr|fro|cuer}}, ultimately from {{m|la|cor}} via {{der|fr|la|cor}}"
+        assert relation(short, "fr", self.LA) == "derived"
+        assert relation(short, "fr", self.LA, via={"fro"}) == "inherited"
+
+
+class TestPron:
+    TEXT = ("===Pronunciation===\n* {{IPA|ga|/bʲɛɾʲ/|a=Munster}}\n* {{IPA|ga|/bʲɛɾʲ/|[bʲɛɾʲ]|a=Galway}}\n"
+            "* {{IPA|ga|[bʲeːɾʲ]}}\n* {{IPA|cy|/kar/{{q|x}}}}\n")
+
+    def test_ipa_templates(self):
+        assert ipa_templates(self.TEXT, "ga") == [(["/bʲɛɾʲ/"], "Munster"), (["/bʲɛɾʲ/"], "Galway")]
+        assert ipa_templates(self.TEXT, "ga", phonetic=True)[1:] == [
+            (["/bʲɛɾʲ/", "[bʲɛɾʲ]"], "Galway"), (["[bʲeːɾʲ]"], "")]
+        assert ipa_templates(self.TEXT, "cy") == [(["/kar/"], "")]  # nested template removed
+
+    def test_select_ipa(self):
+        e = [(["/a/"], "Munster"), (["/b/"], ""), (["/c/"], "North Wales"), (["/d/"], "Galway")]
+        assert select_ipa(e, ["Galway", "Connacht"]) == "/d/"
+        assert select_ipa(e, ["Connacht"]) == "/b/"
+        assert select_ipa(e, [("cy-N", "North")]) == "/c/"
+        assert select_ipa(e[:1], ["Connacht"]) == "/a/"
+        assert select_ipa(e[:1], ["Connacht"], fallback=False) is None and select_ipa([]) is None
+
+    def test_pron_scopes(self):
+        assert pron_scopes("x") == ["x"]
+        text = "===Pronunciation===\np\n===Etymology 1===\ne1\n===Etymology 2===\ne2\n"
+        assert pron_scopes(text, 2) == ["\ne2\n", "===Pronunciation===\np\n", text]
+        assert pron_scopes(text)[0] == pron_scopes(text, 5)[0] == "\ne1\n"
 
 
 class TestLanguages:
@@ -258,3 +330,29 @@ class TestSearchTitle:
 
     def test_key(self):
         assert search_title.key("Þórr-·") == "thorr"
+
+
+
+class TestCLI:
+    def test_wikt_entry(self, monkeypatch, capsys):
+        from mediawiki_tools import wikt_entry, wiktionary
+        monkeypatch.setattr(wiktionary, "Wiktionary", lambda db: FakeWikt(PAGES))
+        monkeypatch.setattr(paths, "db_path", lambda wiki: None)
+        with pytest.raises(SystemExit) as e:
+            wikt_entry.main(["-e", "Latin", "cōr"])
+        out = capsys.readouterr().out
+        assert e.value.code == 0 and out.startswith("<!-- cor -->\n") and "itc-pro" in out and "la-noun" not in out
+        with pytest.raises(SystemExit) as e:
+            wikt_entry.main(["la", "nihil"])
+        assert e.value.code == 1 and "not found: nihil (Latin)" in capsys.readouterr().out
+
+    def test_wikt_cites(self, monkeypatch, capsys):
+        from mediawiki_tools import wikt_cites, wiktionary
+        names = "Module:languages/code to canonical name"
+        mods = {**MODULES, names: MODULES[names].replace("}", '\t["fr"] = "French",\n}')}
+        monkeypatch.setattr(paths, "open_db", lambda wiki: FakeDB(mods))
+        monkeypatch.setattr(wiktionary, "etymology_pages", lambda lang, wiki: ETYM)
+        wikt_cites.main(["fr", "Latin", "cor"])
+        assert capsys.readouterr().out == "cœur\tinh\tinherited\n"
+        wikt_cites.main(["-l", "French", "la", "cor"])
+        assert capsys.readouterr().out.split("\n")[:2] == ["cœur\tinh\tinherited", "cordial\tm\tderived"]

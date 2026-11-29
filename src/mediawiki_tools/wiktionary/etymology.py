@@ -16,7 +16,8 @@ def norm(s):
     return s.lower().strip().lstrip("*").strip("-").replace("·", "")
 
 
-def _strip_marks(s, marks):
+def strip_marks(s, marks):
+    """`s` without the combining marks in `marks` (e.g. "\u0304" for macrons): "ā" -> "a"."""
     return unicodedata.normalize("NFC", "".join(c for c in unicodedata.normalize("NFD", s) if c not in marks))
 
 
@@ -53,6 +54,49 @@ def extract_etymology(text):
             continue
         if on: keep.append(line)
     return "\n".join(keep).strip()
+
+
+def cognates(text, codes, names=("cog", "cognate")):
+    """{code: [term, ...]} of the cognate templates ({{cog|en|heart}}) in the Etymology subsections of
+    `text` whose language is in `codes`, in order of appearance without duplicates."""
+    out = {c: [] for c in codes}
+    for name, args in T.flat(etym_text(text)):
+        p = T.positional(args)
+        if name.strip() in names and len(p) >= 2 and p[0] in out and p[1] not in out[p[0]]:
+            out[p[0]].append(p[1])
+    return out
+
+
+def relation(text, child, parents, via=(), term=None):
+    """How an entry of the `child` language relates to the `parents` languages, from its etymology:
+    "inherited", "borrowed", "derived" (only {{der}}, which Wiktionary leaves undecided) or None (not cited).
+
+    `parents` is a set of codes, usually `Languages.varieties(code)` (la: la-vul, la-med, ...). Inherited
+    means an {{inh}} of `child` from a parent: Wiktionary writes each inherited stage
+    (`{{inh|fr|fro|cuer}}, from {{inh|fr|la|cor}}`). Borrowed means {{bor}}, {{lbor}} and the like from a parent.
+    {{ety}} / {{etymon}} are read too. With several etymologies, the one citing `term` from a parent
+    (compared with `norm`) is used, or else the first one citing a parent.
+
+    Specializations: `via` lists intermediate languages whose {{inh}} counts as inheritance from the parent
+    when the parent is cited at all (for entries that stop the {{inh}} chain at the intermediate stage)."""
+    secs = etym_sections(text) or [text]
+    key = norm(term) if term else None
+
+    def links(sec):
+        out = [(T.kind(n) or ("derived" if n.strip() in ("der", "der+") else ""), c, t)
+               for n, c, t in T.sources(sec, child)]
+        for mode, c, t in T.etymons(sec, child):
+            k = "inherited" if mode in ("inh", "inh+") else "derived" if mode in ("der", "uder") else T.kind(mode) or ""
+            out.append((k, c, t))
+        return out
+
+    cited = [ls for ls in map(links, secs) if any(c in parents for _, c, _ in ls)]
+    if not cited: return None
+    ls = next((x for x in cited if key and any(c in parents and norm(t) == key for _, c, t in x)), cited[0])
+    if any(k == "inherited" and (c in parents or c in via) for k, c, _ in ls): return "inherited"
+    for k in ("borrowed", "derived"):
+        if any(kk == k and c in parents for kk, c, _ in ls): return k
+    return None
 
 
 def etymology_pages(language, wiki="enwiktionary", build=True):
@@ -132,14 +176,14 @@ class Resolver:
                 prefix = f"Reconstruction:{self.langs.heading(code)}/"
                 t, body = self.wikt.lookup(prefix + term, "")
                 if body is None:
-                    t2 = _strip_marks(term, self.STRIP_RECONSTRUCTED)
+                    t2 = strip_marks(term, self.STRIP_RECONSTRUCTED)
                     if t2 != term: t, body = self.wikt.lookup(prefix + t2, "")
             else:
                 heading = self.langs.heading(code)
                 t, body = self.wikt.lookup(term, heading)
                 if body is None:
                     for marks in self.STRIP_SECTION:
-                        t, body = self.wikt.lookup(_strip_marks(term, marks), heading)
+                        t, body = self.wikt.lookup(strip_marks(term, marks), heading)
                         if body: break
             self.cache[key] = (t, body)
         return self.cache[key]
