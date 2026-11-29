@@ -66,7 +66,7 @@ Dumps and DBs are shared by multiple projects, so they are kept in a common data
 
 ```
 <data>/downloads/<wiki>-<date>-pages-articles-multistream.xml.bz2
-<data>/db/<wiki>/<wiki>.db      with its intermediate TSVs (db-*.tsv); a usual place for collect-lang output (`-o`)
+<data>/db/<wiki>/<wiki>.db      with its intermediate TSVs (db-*.tsv); a usual place for collect-lang output (-o)
 <data>/cache/<wiki>-<date>/     files derived from one dump (e.g. <Language>.etymology.txt, lua/ for Lua modules); a new dump gets a new directory
 <data>/scribunto/<version>/     Scribunto's Lua library for a MediaWiki version (lualib/)
 ```
@@ -125,7 +125,7 @@ for scope in pron_scopes(text):                     # the first etymology, then 
     if (p := select_ipa(ipa_templates(scope, "ga"), ["Galway", "Connacht"])): break
 ```
 
-`mediawiki_tools.wiktionary.modules` runs Lua modules for content that is not in the dump (see the next section; needs the `lua` extra): `translit(code, text)` (Module:<code>-translit); `scribunto()` is the shared instance.
+`mediawiki_tools.wiktionary.modules` runs Lua modules for content that is not in the dump (see the next section; needs the `lua` extra): `translit(code, text)` (`Module:<code>-translit`); `scribunto()` is the shared instance.
 
 ## Running wiki Lua modules (`mediawiki_tools.scribunto`)
 
