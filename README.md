@@ -126,7 +126,7 @@ lua.call("hi-translit", "tr", "सपना")             # require("Module:hi-t
 lua.invoke("sga-IPA", "show", "fer", "fi0nd")     # {{sga-IPA|fi0nd}} on the page "fer" -> wikitext
 ```
 
-- **Modules**: `require("Module:…")` reads `<data>/cache/<wiki>-<date>/lua/<name>.lua`, extracting it from the DB on first use (`Module:foo/bar` → `lua/foo/bar.lua`). Dependencies are picked up as they are required, so no module list is needed.
+- **Modules**: `require("Module:…")` reads `<data>/cache/<wiki>-<date>/lua/<name>.lua`, extracting it from the DB on first use (`Module:foo/bar` → `lua/foo/bar.lua`). File names are escaped the same way on every OS so that they stay valid on Windows and distinct on case-insensitive file systems: an uppercase letter becomes `!` + lowercase (`Module:IPA` → `!i!p!a.lua`), and characters such as `:` become `%XX` (`Module:R:Bailly` → `!r%3A!bailly.lua`); see `module_file()`. Dependencies are picked up as they are required, so no module list is needed.
 - **Scribunto's Lua library**: `mw.ustring`, `mw.text` and `mw.uri` come from Scribunto's `lualib`.
   - It is downloaded on first use into `<data>/scribunto/<version>/lualib/`.
   - The source is the `wmf/<version>` branch, where `<version>` is the MediaWiki version that generated the dump (`<generator>` in the siteinfo, e.g. `1.47.0-wmf.4`).

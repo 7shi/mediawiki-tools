@@ -6,7 +6,8 @@ work of the wiki's code), this runs the module itself. Nothing from the wiki or 
 part of this package; both are fetched at run time into the shared data directory:
 
     <data>/cache/<wiki>-<date>/lua/<name>.lua   modules from the dump, extracted when first required
-                                                (Module:foo/bar -> lua/foo/bar.lua)
+                                                (Module:foo/bar -> lua/foo/bar.lua; see module_file()
+                                                for the escaping that keeps names portable)
     <data>/scribunto/<version>/lualib/          Scribunto's Lua library (mw.ustring, mw.text, mw.uri),
                                                 from the wmf/<version> branch, where <version> is the
                                                 MediaWiki version that generated the dump
@@ -30,6 +31,43 @@ HARNESS = Path(__file__).with_name("harness.lua")
 SCRIBUNTO_ARCHIVE = "https://codeload.github.com/wikimedia/mediawiki-extensions-Scribunto/tar.gz/refs/heads/wmf/{}"
 # Modules that read the current page name when loaded (English Wiktionary); reloaded when the page changes
 PER_PAGE = ("Module:headword/data", "Module:headword/page")
+
+
+_RESERVED = re.compile(r"(?i)(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]|conin\$|conout\$)(\..*)?")
+
+
+def _pct(c):
+    return "".join(f"%{b:02X}" for b in c.encode("utf-8"))
+
+
+def module_file(name: str) -> str:
+    """Relative cache path of Module:<name> (with `/` for subpages), the same on every OS.
+
+    Page names are case-sensitive and may contain characters that Windows does not allow, so each
+    `/`-separated part is escaped to stay distinct and valid on Windows and on case-insensitive file
+    systems (macOS):
+    - an uppercase letter X becomes `!x` (as in Go's module cache): `JSON` -> `!j!s!o!n`, `Json` -> `!json`
+    - `%`, `!`, `<>:"\\|?*` and control characters become %XX (UTF-8): `R:Bailly` -> `!r%3A!bailly`
+    - a trailing `.` or space, the first character of a reserved device name (`prn` -> `%70rn`), and
+      `.`/`..`/empty parts are escaped too
+    """
+    parts = []
+    for seg in name.split("/"):
+        out = []
+        for c in seg:
+            if c in '%!<>:"\\|?*' or ord(c) < 0x20 or ord(c) == 0x7F:
+                out.append(_pct(c))
+            elif c.isupper():
+                lo = c.lower()
+                out.append("!" + lo if len(lo) == 1 and lo.upper() == c else _pct(c))
+            else:
+                out.append(c)
+        if out and out[-1] in (".", " "): out[-1] = _pct(out[-1])
+        seg = "".join(out)
+        if seg in ("", ".", "..") or _RESERVED.fullmatch(seg):
+            seg = (_pct(seg[0]) + seg[1:]) if seg else "%"
+        parts.append(seg)
+    return "/".join(parts) + ".lua"
 
 
 class ScribuntoError(Exception):
@@ -103,7 +141,7 @@ class Scribunto:
         self.rt = self.lupa.LuaRuntime(unpack_returned_tuples=True)
         init = self.rt.execute(HARNESS.read_text(encoding="utf-8"))
         self.api = init(self.rt.table_from({
-            "lualib": str(lualib).rstrip("/") + "/",
+            "lualib": Path(lualib).as_posix().rstrip("/") + "/",  # Lua accepts / on Windows too
             "source": self.source,
             "namespaces": self.rt.table_from(namespaces),
             "per_page": self.rt.table_from(list(per_page)),
@@ -117,8 +155,9 @@ class Scribunto:
     def source(self, name):
         """Source of Module:<name>; extracted from the DB into the cache on first use. None if absent."""
         if self._source is not None: return self._source(name)
-        path = self.cache / f"{name}.lua"
-        if path.exists(): return path.read_text(encoding="utf-8")
+        path = self.cache / module_file(name)
+        if path.exists():
+            with open(path, encoding="utf-8", newline="") as f: return f.read()
         if name in self.absent: return None
         page = self.db[f"{self.module_ns}:{name}"]
         if page is None or not page.text:
@@ -126,7 +165,7 @@ class Scribunto:
             return None
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-        tmp.write_text(page.text, encoding="utf-8")
+        with open(tmp, "w", encoding="utf-8", newline="") as f: f.write(page.text)  # no \r\n on Windows
         os.replace(tmp, path)
         return page.text
 

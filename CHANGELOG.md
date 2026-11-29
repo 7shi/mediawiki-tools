@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `scribunto.module_file()`
+
+### Changed
+
+- Cached Lua modules have escaped file names, valid on Windows and distinct on case-insensitive file
+  systems (`Module:IPA` → `!i!p!a.lua`, `Module:R:Bailly` → `!r%3A!bailly.lua`); modules cached by 0.2.0
+  under plain names are no longer used (delete `<data>/cache/<wiki>-<date>/lua/` to remove them)
+- Cached Lua modules are written and read without newline translation
+
 ## [0.2.0] - 2026-11-29
 
 ### Added

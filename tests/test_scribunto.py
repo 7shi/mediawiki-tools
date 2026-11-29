@@ -113,3 +113,15 @@ def test_wiktionary_modules(tmp_path):
     assert (tmp_path / "string utilities.lua").exists()      # dependencies too
     assert "/ˈbʲe.ɾʲəðʲ/" in lua.invoke("sga-IPA", "show", "beirid")
     assert "/ˈɸʲin̪d̪/" in lua.invoke("sga-IPA", "show", "fer", "fi0nd")
+
+
+def test_module_file():
+    from mediawiki_tools.scribunto import module_file
+    assert module_file("string utilities") == "string utilities.lua"
+    assert module_file("languages/data/3/s") == "languages/data/3/s.lua"
+    assert module_file("R:Bailly/data") == "!r%3A!bailly/data.lua"
+    assert module_file("Swadesh/data/prn") == "!swadesh/data/%70rn.lua"
+    assert module_file("a./b") == "a%2E/b.lua"
+    assert module_file("100%!") == "100%25%21.lua"
+    # distinct on case-insensitive file systems
+    assert module_file("JSON").lower() != module_file("Json").lower()
