@@ -58,21 +58,32 @@ def strip_nested(s):
         s = t
 
 
-def source(name, argstr, code):
-    """(template name, source code, source term) if this is an etymology template of `code`, else None.
-    The term falls back to the display argument when the term is empty: {{der|en|la||alt}}."""
+def source(name, argstr, code=None, links=()):
+    """(template name, source code, source term) if this is an etymology template of `code`
+    (any language if None), or a template in `links` ({{m|la|term}}: its 1st/2nd arguments); else None.
+    The term of an etymology template falls back to the display argument when empty: {{der|en|la||alt}}."""
     name = name.strip()
-    if name not in SOURCE: return None
-    p = [x.strip() for x in argstr.split("|") if "=" not in x]
-    if len(p) >= 3 and p[0] == code:
-        t = p[2] or (p[3] if len(p) > 3 else "")
-        if t: return name, p[1], t
+    if name in SOURCE:
+        p = [x.strip() for x in argstr.split("|") if "=" not in x]
+        if len(p) >= 3 and (code is None or p[0] == code):
+            t = p[2] or (p[3] if len(p) > 3 else "")
+            if t: return name, p[1], t
+    elif name in links:
+        p = [x.strip() for x in argstr.split("|") if "=" not in x]
+        if len(p) >= 2 and p[1]: return name, p[0], p[1]
     return None
 
 
-def sources(text, code):
-    """[(template name, source code, source term)] of the etymology templates of `code` in text."""
-    return [s for n, a in flat(text) if (s := source(n, a, code))]
+def sources(text, code=None, links=()):
+    """[(template name, source code, source term)] of the etymology templates of `code` in text
+    (any language if None), plus the templates named in `links` (see `source`)."""
+    return [s for n, a in flat(text) if (s := source(n, a, code, links))]
+
+
+def kind(name):
+    """"inherited" or "borrowed" for an etymology template name, else None."""
+    name = name.strip()
+    return "inherited" if name in INHERITED else "borrowed" if name in BORROWED else None
 
 
 @dataclass

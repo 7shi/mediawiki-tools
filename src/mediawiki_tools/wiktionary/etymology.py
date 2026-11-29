@@ -6,6 +6,7 @@ from .langs import Languages
 from .page import Wiktionary
 
 HEADING = re.compile(r"^(=+)\s*(.*?)\s*=+\s*$")
+BORROWING_FLAG = re.compile(r"(?:^|\|)\s*(?:bor|lbor|slbor)=")
 
 
 def norm(s):
@@ -52,6 +53,43 @@ def extract_etymology(text):
             continue
         if on: keep.append(line)
     return "\n".join(keep).strip()
+
+
+def etymology_pages(language, wiki="enwiktionary", build=True):
+    """{title: etymology sections} of the `language` sections of a wiki, as written by
+    `collect-lang --etymology`. The file is cached per dump in `paths.cache_dir(wiki)` and built
+    on first use (a few minutes for the English Wiktionary) unless `build` is False."""
+    from .. import collect_lang, paths
+    path = paths.cache_dir(wiki) / f"{language}.etymology.txt"
+    if not path.exists():
+        if not build: raise FileNotFoundError(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        collect_lang.run(collect_lang.build_parser().parse_args(
+            [str(paths.db_path(wiki)), language, "--etymology", "-o", str(path.parent)]))
+    return collect_lang.read(path)
+
+
+class ReverseIndex:
+    """Reverse index of etymology sections: source term -> the pages whose etymology cites it.
+
+    `pages` is {title: text} (e.g. from `etymology_pages`). The source terms are those of
+    `templates.sources(text, lang, links)`; results keep the order of `pages`.
+    """
+
+    def __init__(self, pages, lang=None, links=()):
+        self.terms = {}
+        for title, text in pages.items():
+            for name, code, term in T.sources(text, lang, links):
+                if (key := norm(term)):  # "-" and the like carry no term
+                    self.terms.setdefault(key, []).append((title, code, name))
+
+    def get(self, term, codes=None):
+        """{title: template name} of the pages citing `term` (compared with `norm`) in one of `codes`
+        (any language if None). With several citations in a page, the last template name is kept."""
+        out = {}
+        for title, code, name in self.terms.get(norm(term), ()) if norm(term) else ():
+            if codes is None or code in codes: out[title] = name
+        return out
 
 
 class Resolver:
@@ -159,6 +197,29 @@ class Resolver:
                     chain += [x for x in more if x not in chain]
                     break
         return chain
+
+    def descendants(self, code, term, target, via=(), depth=0, names=T.DESCENDANT):
+        """[(term, borrowed, path)] of the `target`-language terms in the descendant lists of an entry.
+
+        Templates in `names` ({{desc}}/{{desctree}}) are read line by line; `borrowed` is True when
+        the template marks a borrowing (bor=/lbor=/slbor=). Entries of the `via` languages listed there
+        (e.g. Old French between Latin and French) are followed down to `depth` levels; `path` is the
+        tuple of (code, term) entries passed through. Terms are returned as written (links not removed).
+        """
+        out = []
+        _, body = self.get(code, term)
+        if not body: return out
+        for line in body.split("\n"):
+            for name, args in T.flat(line):
+                if name.strip() not in names: continue
+                p = T.positional(args)
+                if len(p) < 2 or not p[1]: continue
+                if p[0] == target:
+                    out.append((p[1], bool(BORROWING_FLAG.search(args)), ()))
+                elif p[0] in via and depth > 0 and self.known(p[0]):
+                    out += [(t, b, ((p[0], p[1]),) + path)
+                            for t, b, path in self.descendants(p[0], p[1], target, via, depth - 1, names)]
+        return out
 
     def reach(self, code, term, depth, allowed=None):
         """Breadth-first set of (code, norm(term)) linked from an entry, following

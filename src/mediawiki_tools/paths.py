@@ -5,6 +5,7 @@ MEDIAWIKI_TOOLS_DATA if set, otherwise ~/.local/share/mediawiki-tools.
 
     <data>/downloads/<wiki>-<date>-pages-articles-multistream.xml.bz2
     <data>/db/<wiki>/<wiki>.db         (intermediate TSVs and collect-lang output go in the same directory)
+    <data>/cache/<wiki>-<date>/        (files derived from one dump, e.g. <Language>.etymology.txt)
 
     from mediawiki_tools.paths import open_db
     db = open_db("enwiktionary")
@@ -25,6 +26,17 @@ def db_dir(wiki: str) -> Path:
 
 def db_path(wiki: str) -> Path:
     return db_dir(wiki) / f"{wiki}.db"
+
+def dump_name(wiki: str) -> str:
+    """`<wiki>-<date>` of the dump the DB of `wiki` was built from."""
+    import sqlite3
+    with sqlite3.connect(db_path(wiki)) as conn:
+        target = conn.execute("SELECT value FROM settings WHERE key = 'target'").fetchone()[0]
+    return os.path.basename(target).removesuffix(".bz2").removesuffix(".xml").removesuffix("-pages-articles-multistream")
+
+def cache_dir(wiki: str) -> Path:
+    """Directory for files derived from the current dump of `wiki` (a new dump gets a new directory)."""
+    return data_dir() / "cache" / dump_name(wiki)
 
 def open_db(wiki: str):
     from .mediawiki import DB

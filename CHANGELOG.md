@@ -31,6 +31,13 @@ The initial import (ce25f8c) is the `python/tools` scripts of
   - `etymology`: etymology sections and `Resolver` (`get`, `lemma`, `ancestors`, `reach`)
 - `collect-lang --etymology`: keep only Etymology sections (`<Language>.etymology.txt`)
 - `search-title TERM... [-l LANGUAGE]`: title search ignoring diacritics, case, `·` and hyphens
+- `wiktionary.etymology`: `etymology_pages(language)` (Etymology sections cached per dump under
+  `<data>/cache/<wiki>-<date>/`, built with `collect-lang --etymology` on first use), `ReverseIndex`
+  (source term → pages whose etymology cites it) and `Resolver.descendants` (one language's descendants,
+  optionally via intermediate languages)
+- `wiktionary.templates`: `sources()` for any language and with link templates (`{{m}}`, `{{cog}}`, ...); `kind()`
+- `Languages.varieties()`: a language with the etymology-only languages under it
+- `collect-lang -o DIR` and `collect_lang.read()` for its output; `paths.cache_dir()` and `paths.dump_name()`
 - pytest suite under `tests/`
 
 ### Changed

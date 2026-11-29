@@ -7,6 +7,7 @@
 """
 from .page import Wiktionary, section
 from .langs import Languages
-from .etymology import Resolver, etym_sections, etym_text, norm
+from .etymology import Resolver, ReverseIndex, etym_sections, etym_text, etymology_pages, norm
 
-__all__ = ["Wiktionary", "section", "Languages", "Resolver", "etym_sections", "etym_text", "norm"]
+__all__ = ["Wiktionary", "section", "Languages", "Resolver", "ReverseIndex",
+           "etym_sections", "etym_text", "etymology_pages", "norm"]

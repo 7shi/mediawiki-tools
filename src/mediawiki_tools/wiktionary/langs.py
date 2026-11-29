@@ -67,6 +67,16 @@ class Languages:
             seen.add(code); code = p
         return code
 
+    def varieties(self, code):
+        """`code` and the etymology-only languages under it, at any depth
+        (la -> la-cla, la-vul, la-lat, la-med, la-new, itc-ola, ...)."""
+        if self._parents is None: self._load_data()
+        out = {code}
+        while True:
+            more = {c for c, p in self._parents.items() if p in out} - out
+            if not more: return out
+            out |= more
+
     def heading(self, code):
         """The level-2 heading (or Reconstruction: name) under which terms of `code` are entered."""
         return self.name(self.entry_code(code))

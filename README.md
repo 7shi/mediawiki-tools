@@ -47,7 +47,7 @@ The CLI is `mediawiki-tools <COMMAND>` (`uv run mediawiki-tools <COMMAND>` insid
 |---|---|
 | `db-make` | Build the seek index (intermediate TSVs) from a multistream dump; load them with `sqlite3 <wiki>.db ".read db.sql"` |
 | `db-template` | Dump the index tables of a DB (smoke test) |
-| `collect-lang` | Extract the sections of given languages from a Wiktionary DB into `<Language>.txt` (`--etymology`: only the Etymology sections, into `<Language>.etymology.txt`) |
+| `collect-lang` | Extract the sections of given languages from a Wiktionary DB into `<Language>.txt` (`--etymology`: only the Etymology sections, into `<Language>.etymology.txt`; `-o DIR`: output directory) |
 | `collect-title` | Extract pages whose titles match a regular expression |
 | `search-title` | Aggregate title prefixes; with terms, search titles ignoring diacritics, case, `·` and hyphens (`-l LANGUAGE` before the DB restricts to a heading or a prefix such as `Reconstruction:Proto-Celtic`) |
 | `mediawiki` | Look up a page by title or ID (raw text, XML, or stripped markup) |
@@ -59,12 +59,13 @@ Dumps and DBs are shared by multiple projects, so they are kept in a common data
 ```
 <data>/downloads/<wiki>-<date>-pages-articles-multistream.xml.bz2
 <data>/db/<wiki>/<wiki>.db      intermediate TSVs (db-*.tsv) and collect-lang output go in the same directory
+<data>/cache/<wiki>-<date>/     files derived from one dump (e.g. <Language>.etymology.txt); a new dump gets a new directory
 ```
 
 From code, look them up with `mediawiki_tools.paths`.
 
 ```python
-from mediawiki_tools.paths import open_db, db_path, data_dir
+from mediawiki_tools.paths import open_db, db_path, data_dir, cache_dir
 db = open_db("enwiktionary")
 print(db["heart"].text)
 ```
@@ -89,15 +90,21 @@ The top-level date listing at `https://dumps.wikimedia.org/<wiki>/` includes run
 | Module | Contents |
 |---|---|
 | `page` | `Wiktionary` (page access with redirects, `lookup(title, heading)`), `section(text, heading)` |
-| `templates` | `flat()` for innermost templates, `parse()` for nested templates (`Template` objects), argument helpers, `sources()` for inh/der/bor, and the template families (`SOURCE`, `LINK`, `DESCENDANT`, `FORM_OF`) |
-| `langs` | `Languages`: code → canonical name and entry heading, read at run time from `Module:languages` and `Module:etymology languages` (etymology-only languages resolve to their parent's heading), and whether a language lives in the Reconstruction namespace |
-| `etymology` | `etym_sections()`, `etym_text()`, `norm()`, and `Resolver` (`get` an entry by language and term, `lemma` through form-of templates, `ancestors` through inh/der/bor, `reach` through descendant lists) |
+| `templates` | `flat()` for innermost templates, `parse()` for nested templates (`Template` objects), argument helpers, `sources()` for inh/der/bor (optionally with `{{m}}`-style links), `kind()` (inherited/borrowed), and the template families (`SOURCE`, `LINK`, `DESCENDANT`, `FORM_OF`) |
+| `langs` | `Languages`: code → canonical name and entry heading, read at run time from `Module:languages` and `Module:etymology languages` (etymology-only languages resolve to their parent's heading), whether a language lives in the Reconstruction namespace, and `varieties()` (a language with the etymology-only languages under it) |
+| `etymology` | `etym_sections()`, `etym_text()`, `norm()`; `etymology_pages(language)`, the Etymology sections of one language, cached per dump and built with `collect-lang --etymology` on first use; `ReverseIndex`, source term → pages whose etymology cites it; and `Resolver` (`get` an entry by language and term, `lemma` through form-of templates, `ancestors` through inh/der/bor, `descendants` of one language through descendant lists, optionally via intermediate languages, `reach` through descendant lists) |
 
 ```python
 from mediawiki_tools.wiktionary import Resolver
 r = Resolver()                      # shared enwiktionary DB
 title, text = r.get("la", "cor")    # the Latin section of "cor"
 print(r.ancestors("la", text))      # [('itc-pro', '*kord'), ('ine-pro', '[[*ḱḗr]] ~ [[*ḱr̥d-]]')]
+print(r.descendants("la", "nox", "fr", via={"fro", "frm"}, depth=2))
+# [('nuit', False, (('fro', 'noit'), ('frm', 'nuyt')))]   (term, borrowed, entries passed through)
+
+from mediawiki_tools.wiktionary import ReverseIndex, etymology_pages
+idx = ReverseIndex(etymology_pages("French"), "fr")   # first call builds the cache (a few minutes)
+print(idx.get("cor", r.langs.varieties("la")))      # {'courage': 'der', 'cœur': 'inh'}
 ```
 
 ## Documents

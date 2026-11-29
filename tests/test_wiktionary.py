@@ -1,8 +1,11 @@
 """Tests for mediawiki_tools.wiktionary on synthetic wikitext (no dump or DB needed)."""
 import sqlite3
 
-from mediawiki_tools import search_title
-from mediawiki_tools.wiktionary import Languages, Resolver, etym_sections, etym_text, norm, section
+import pytest
+
+from mediawiki_tools import collect_lang, paths, search_title
+from mediawiki_tools.wiktionary import (Languages, Resolver, ReverseIndex, etym_sections, etym_text,
+                                        etymology_pages, norm, section)
 from mediawiki_tools.wiktionary import templates as T
 from mediawiki_tools.wiktionary.etymology import extract_etymology
 
@@ -34,14 +37,15 @@ class FakeWikt:
 
 
 MODULES = {
-    "Module:languages/code to canonical name": 'return {\n\t["la"] = "Latin",\n\t["en"] = "English",\n'
+    "Module:languages/code to canonical name": 'return {\n\t["la"] = "Latin",\n\t["en"] = "English",\n\t["fro"] = "Old French",\n'
         '\t["ine-pro"] = "Proto-Indo-European",\n\t["itc-pro"] = "Proto-Italic",\n\t["cel-gau"] = "Gaulish",\n}\n',
     "Module:etymology languages/code to canonical name": 'return {\n\t["la-vul"] = "Vulgar Latin",\n'
         '\t["xtg"] = "Transalpine Gaulish",\n}\n',
     "Module:languages/data/exceptional": 'local m = {}\n\nm["ine-pro"] = {\n\t"Proto-Indo-European",\n'
         '\t37178,\n\t"ine",\n\t"Latn",\n\ttype = "reconstructed",\n}\n\nreturn m\n',
     "Module:etymology languages/data": 'local m = {}\n\nm["la-vul"] = {\n\t"Vulgar Latin",\n\t37560,\n'
-        '\t"la",\n}\n\nm["xtg"] = {\n\t"Transalpine Gaulish",\n\t29977,\n\t"cel-gau",\n}\n\nreturn m\n',
+        '\t"la",\n}\n\nm["la-x"] = {\n\t"Test Latin",\n\tnil,\n\t"la-vul",\n}\n\n'
+        'm["xtg"] = {\n\t"Transalpine Gaulish",\n\t29977,\n\t"cel-gau",\n}\n\nreturn m\n',
 }
 
 
@@ -70,6 +74,14 @@ class TestTemplates:
         assert ts[0].positional == ["ga", "/kʲɾʲiː/"] and ts[0].named == {"a": "{{accent|Connacht}}"}
         assert ts[1].arg(2) == "[[heart|hearts]]" and ts[1].arg(3) == ""
         assert [t.name for t in T.parse(text, recursive=True)] == ["IPA", "accent", "l"]
+
+    def test_sources_any_language_and_links(self):
+        text = "{{inh|fr|la|cor}} {{der|en|la|cordis}} {{m|la|cors}} {{cog|grc|καρδία}} {{l|la|}}"
+        assert T.sources(text) == [("inh", "la", "cor"), ("der", "la", "cordis")]
+        assert T.sources(text, links={"m", "cog", "l"})[2:] == [("m", "la", "cors"), ("cog", "grc", "καρδία")]
+
+    def test_kind(self):
+        assert (T.kind("inh+"), T.kind(" lbor "), T.kind("der")) == ("inherited", "borrowed", None)
 
     def test_form_of(self):
         m = T.FORM_OF.search("# {{lenition of|sga|cride}}")
@@ -122,6 +134,10 @@ class TestLanguages:
         assert L.parent("la-vul") == "la" and L.heading("la-vul") == "Latin"
         assert L.code("Latin") == "la" and L.name("zz") is None
 
+    def test_varieties(self):
+        L = Languages(FakeDB(MODULES))
+        assert L.varieties("la") == {"la", "la-vul", "la-x"} and L.varieties("en") == {"en"}
+
     def test_reconstructed(self):
         L = Languages(FakeDB(MODULES))
         assert L.is_reconstructed("ine-pro") and L.is_reconstructed("itc-pro")  # type / -pro
@@ -141,6 +157,8 @@ PAGES = dict(MODULES, **{
                                         "====Descendants====\n* {{desc|la|cor}}\n",
     "Reconstruction:Proto-Indo-European/ḱḗr": "====Descendants====\n* {{l|itc-pro|*kord}}\n"
                                               "** {{desc|la|cor}}\n* {{desc|en|heart}}\n",
+    "caput": "==Latin==\n\n====Descendants====\n* {{desc|fro|chief}}\n* {{desc|en|capital|bor=1}}\n",
+    "chief": "==Old French==\n\n====Descendants====\n* {{desc|fr|chef}}\n* {{desc|en|chief|bor=1}}\n",
 })
 
 
@@ -170,6 +188,50 @@ class TestResolver:
         r = self.resolver()
         got = r.reach("ine-pro", "*ḱḗr", 2)
         assert {("itc-pro", "kord"), ("la", "cor"), ("en", "heart")} <= got
+
+
+    def test_descendants(self):
+        r = self.resolver()
+        assert r.descendants("la", "caput", "en") == [("capital", True, ())]
+        assert r.descendants("la", "caput", "fr", via={"fro"}) == []
+        assert r.descendants("la", "caput", "en", via={"fro"}, depth=1) == [
+            ("chief", True, (("fro", "chief"),)), ("capital", True, ())]
+        assert r.descendants("ine-pro", "*ḱḗr", "itc-pro", names={"l"}) == [("*kord", False, ())]
+
+
+ETYM = {"cœur": "\n===Etymology===\nFrom {{inh|fr|fro|cuer}}, from {{inh|fr|la|cor}}.\n",
+        "cordial": "\n===Etymology===\nFrom {{der|fr|la|cōrdiālis}}, from {{m|la|cor}}.\n",
+        "chœur": "\n===Etymology===\nFrom {{bor|fr|la|chorus}}; compare {{inh|en|la|cor}}.\n"}
+
+
+class TestReverseIndex:
+    def test_get(self):
+        idx = ReverseIndex(ETYM, "fr")
+        assert idx.get("cor") == {"cœur": "inh"}
+        assert idx.get("cordialis", {"la"}) == {"cordial": "der"} and idx.get("cor", {"fro"}) == {}
+        assert ReverseIndex({"x": "{{der|fr|la|-}}"}).get("-") == {}
+
+    def test_links_and_any_language(self):
+        idx = ReverseIndex(ETYM, links={"m"})
+        assert list(idx.get("cor")) == ["cœur", "cordial", "chœur"]  # order of the pages
+        assert idx.get("cor")["cordial"] == "m"
+
+
+class TestCollected:
+    def test_read_roundtrip(self, tmp_path):
+        p = tmp_path / "French.etymology.txt"
+        p.write_text("<!-- <title>a</title> -->\n\nx\n\n<!-- <title>b</title> -->\n\ny\n", encoding="utf-8")
+        assert collect_lang.read(p) == {"a": "\nx\n\n", "b": "\ny\n"}
+
+    def test_etymology_pages_cache(self, tmp_path, monkeypatch):
+        monkeypatch.setenv(paths.ENV, str(tmp_path))
+        monkeypatch.setattr(paths, "dump_name", lambda wiki: f"{wiki}-20260601")
+        with pytest.raises(FileNotFoundError):
+            etymology_pages("French", build=False)
+        d = tmp_path / "cache" / "enwiktionary-20260601"
+        d.mkdir(parents=True)
+        (d / "French.etymology.txt").write_text("<!-- <title>a</title> -->\n\nx\n", encoding="utf-8")
+        assert etymology_pages("French", build=False) == {"a": "\nx\n"}
 
 
 class TestSearchTitle:

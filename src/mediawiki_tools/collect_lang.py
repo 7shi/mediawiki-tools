@@ -1,4 +1,4 @@
-import argparse, bz2, io, re, sys, xml.etree.ElementTree as ET
+import argparse, bz2, io, os, re, sys, xml.etree.ElementTree as ET
 from . import mediawiki_parse
 from .wiktionary.etymology import extract_etymology
 
@@ -12,7 +12,23 @@ def build_parser(add_help=True):
     parser.add_argument("--etymology", action="store_true",
                         help="keep only Etymology sections (enwiktionary layout); pages without one are dropped."
                              " Output goes to <Language>.etymology.txt")
+    parser.add_argument("-o", "--output-dir", default=".", help="output directory (default: current directory)")
     return parser
+
+TITLE = re.compile(r"<!-- <title>(.*)</title> -->")
+
+def read(path):
+    """{title: text} of a file written by collect-lang (text as written, blank lines included)."""
+    pages, title, buf = {}, None, []
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            if (m := TITLE.match(line)):
+                if title: pages[title] = "".join(buf)
+                title, buf = m[1], []
+            else:
+                buf.append(line)
+    if title: pages[title] = "".join(buf)
+    return pages
 
 def langtext(args):
     langs, names, target, pos, length, etymology = args
@@ -102,7 +118,7 @@ def run(args):
         sys.stderr.write(f"{lang}: {len(ld):,}\n")
         ld.sort(key=lambda x:x[0])
         suffix = ".etymology.txt" if args.etymology else ".txt"
-        with open(f"{lang}{suffix}", "w", encoding="utf-8") as f:
+        with open(os.path.join(args.output_dir, f"{lang}{suffix}"), "w", encoding="utf-8") as f:
             for i, (_, (title, text)) in enumerate(ld):
                 if i > 0: f.write("\n")
                 f.write(f"<!-- <title>{title}</title> -->\n\n{text}\n")
