@@ -44,7 +44,7 @@ Changes are recorded in [CHANGELOG.md](CHANGELOG.md).
 
 ## Usage
 
-The CLI is `mediawiki-tools <COMMAND>` (`uv run mediawiki-tools <COMMAND>` inside a project that depends on it); `--help` on each command shows its options.
+The CLI is `mediawiki-tools <COMMAND>` (`uv run mediawiki-tools <COMMAND>` inside a project that depends on it); `--help` on each command shows its options, and `mediawiki-tools --version` shows the installed version.
 
 | Command | Purpose |
 |---|---|

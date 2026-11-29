@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `mediawiki-tools --version`, and `mediawiki_tools.__version__` read from the package metadata
+
 ## [0.1.0] - 2026-11-29
 
 The initial import (ce25f8c) is the `python/tools` scripts of

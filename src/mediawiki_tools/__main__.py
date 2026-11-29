@@ -1,11 +1,12 @@
 import argparse, sys
-from . import mediawiki, db_make, db_template, collect_title, collect_lang, search_title
+from . import __version__, mediawiki, db_make, db_template, collect_title, collect_lang, search_title
 
 MODULES = [mediawiki, db_make, db_template, collect_title, collect_lang, search_title]
 COMMANDS = {m.__name__.rsplit(".", 1)[-1].replace("_", "-"): m for m in MODULES}
 
 def build_parser():
     parser = argparse.ArgumentParser(prog="mediawiki-tools")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     subparsers = parser.add_subparsers(dest="command", metavar="COMMAND")
     for name, module in COMMANDS.items():
         subparsers.add_parser(name, parents=[module.build_parser(add_help=False)],
