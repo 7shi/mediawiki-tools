@@ -16,6 +16,12 @@ def norm(s):
     return s.lower().strip().lstrip("*").strip("-").replace("·", "")
 
 
+def affix_key(s):
+    """`norm(s)` keeping edge hyphens, so that affixes stay apart from words: "-son" -> "-son", "son" -> "son"."""
+    t, key = s.strip().lstrip("*"), norm(s)
+    return key and ("-" if t.startswith("-") else "") + key + ("-" if t.endswith("-") else "")
+
+
 def strip_marks(s, marks):
     """`s` without the combining marks in `marks` (e.g. "\u0304" for macrons): "ā" -> "a"."""
     return unicodedata.normalize("NFC", "".join(c for c in unicodedata.normalize("NFD", s) if c not in marks))
@@ -284,11 +290,11 @@ class Resolver:
     DESCENDANT_SECTIONS = ("Descendants", "Derived terms")
 
     def reach(self, code, term, depth, allowed=None):
-        """Set of (code, norm(term)) reached from an entry; see `reach_paths`."""
+        """Set of (code, affix_key(term)) reached from an entry; see `reach_paths`."""
         return set(self.reach_paths(code, term, depth, allowed))
 
     def reach_paths(self, code, term, depth, allowed=None):
-        """{(code, norm(term)): path} of the terms linked in the descendant lists of an entry, breadth-first:
+        """{(code, affix_key(term)): path} of the terms linked in the descendant lists of an entry, breadth-first:
         {{desc}}/{{desctree}} (all their terms) and reconstructed terms on `*` lines, in the Descendants and
         Derived terms sections only, down to `depth` levels. `path` is the list of (code, term) entries
         whose lists led to the term, starting with the entry itself. `allowed` restricts the languages
@@ -316,7 +322,7 @@ class Resolver:
                         else: continue
                         for tt in (x.strip() for t in terms for x in t.split(",")):
                             if not tt or T.PLACEHOLDER in tt: continue
-                            out.setdefault((c, norm(tt)), path)
+                            out.setdefault((c, affix_key(tt)), path)
                             follow = (name in T.DESCENDANT or (desc_line and self.is_reconstructed(c))) and self.known(c)
                             if follow and (allowed is None or c in allowed) and (c, tt) not in seen:
                                 seen.add((c, tt)); nxt.append((c, tt, path + [(c, tt)]))

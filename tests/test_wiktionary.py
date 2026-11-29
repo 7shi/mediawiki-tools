@@ -298,6 +298,13 @@ class TestResolver:
         assert not {("ine-pro", "kerd-"), ("ine-pro", "ḱerd-"), ("grc", "καρδια")} & set(paths)
         assert r.get("itc-pro", "*kō̆rd")[0] == "Reconstruction:Proto-Italic/kord"  # macrons dropped too
 
+    def test_reach_keeps_affixes_apart(self):
+        from mediawiki_tools.wiktionary import affix_key
+        assert (affix_key("-son"), affix_key("*son"), affix_key("*mer-"), affix_key("-")) == ("-son", "son", "mer-", "")
+        w = FakeWikt({**PAGES, "Reconstruction:Proto-Indo-European/ḱḗr": "====Descendants====\n* {{desc|en|-hart}}\n"})
+        paths = Resolver(w, Languages(w.db)).reach_paths("ine-pro", "*ḱḗr", 1)
+        assert ("en", "-hart") in paths and ("en", "hart") not in paths
+
 
     def test_descendants(self):
         r = self.resolver()

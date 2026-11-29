@@ -33,7 +33,7 @@ def build_parser(add_help=True):
 
 def check(r, code, term, targets, depth=6, verbose=False):
     """Yield (mark, code, term, note) for (code, term) targets; see the module docstring."""
-    from .wiktionary import norm
+    from .wiktionary import affix_key, norm
     reached = r.reach_paths(code, term, depth)
 
     def via(key, notes):
@@ -42,15 +42,15 @@ def check(r, code, term, targets, depth=6, verbose=False):
 
     for c, t in targets:
         title, text = r.get(c, t)
-        if (c, norm(t)) in reached:
-            yield "✓", c, t, via((c, norm(t)), [] if text else ["no entry"])
+        if (c, affix_key(t)) in reached:
+            yield "✓", c, t, via((c, affix_key(t)), [] if text else ["no entry"])
             continue
         if text is None:
             yield "✗", c, t, "no entry"
             continue
         lt, ltext = r.lemma(c, title, text)
-        if lt != title and (c, norm(lt)) in reached:
-            yield "✓", c, t, via((c, norm(lt)), [f"lemma {lt}"])
+        if lt != title and (c, affix_key(lt)) in reached:
+            yield "✓", c, t, via((c, affix_key(lt)), [f"lemma {lt}"])
             continue
         roots = list(dict.fromkeys(re.sub(r"<[^<>]*(?:<[^<>]*>[^<>]*)*>", "", x)
                                    for cc, x in r.ancestors(c, ltext, target=code) if cc == code))

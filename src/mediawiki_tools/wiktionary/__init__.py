@@ -10,10 +10,10 @@
 """
 from .page import Wiktionary, section, subsections
 from .langs import Languages
-from .etymology import (Resolver, ReverseIndex, cognates, etym_sections, etym_text, etymology_pages, norm,
+from .etymology import (Resolver, affix_key, ReverseIndex, cognates, etym_sections, etym_text, etymology_pages, norm,
                         relation, strip_marks)
 from .pron import ipa_templates, pron_scopes, select_ipa
 
-__all__ = ["Wiktionary", "section", "subsections", "Languages", "Resolver", "ReverseIndex", "cognates",
+__all__ = ["Wiktionary", "section", "subsections", "Languages", "Resolver", "ReverseIndex", "affix_key", "cognates",
            "etym_sections", "etym_text", "etymology_pages", "norm", "relation", "strip_marks",
            "ipa_templates", "pron_scopes", "select_ipa"]

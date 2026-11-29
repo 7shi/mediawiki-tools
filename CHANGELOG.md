@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and only the first term of a {{desc}} with several (`{{desc|gem-pro|*kwiwaz|*kwikwaz}}`)
 - `Resolver.get()` of a reconstruction also retries without macrons and breves (Proto-Slavic *gně̄zdò)
 - `wikt-reach` notes drop the `<...>` modifiers of {{etymon}} terms
+- `Resolver.reach()` / `wikt-reach` keep affixes apart from words: `{{desc|en|-son}}` no longer reaches en son
+  (`affix_key()`: `norm()` keeping edge hyphens)
 
 ## [0.5.0] - 2026-11-30
 
