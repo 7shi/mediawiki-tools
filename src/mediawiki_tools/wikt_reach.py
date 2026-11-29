@@ -51,10 +51,11 @@ def check(r, code, term, targets, depth=6, verbose=False):
         if text is None:
             yield "✗", c, t, "no entry"
             continue
-        lt, ltext = r.lemma(c, title, text)
+        lt, _ = r.lemma(c, title, text, always=True)
         if lt != title and (c, affix_key(lt)) in reached:
             yield "✓", c, t, via((c, affix_key(lt)), [f"lemma {lt}"])
             continue
+        lt, ltext = r.lemma(c, title, text)
         roots = list(dict.fromkeys(re.sub(r"<[^<>]*(?:<[^<>]*>[^<>]*)*>", "", x)
                                    for cc, x in r.ancestors(c, ltext, target=code) if cc == code))
         note = "etymology: " + " / ".join(roots) if roots else "etymology: no " + code

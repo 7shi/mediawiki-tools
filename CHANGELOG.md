@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `wikt-reach` matches an inflected form by its lemma even when the form has an etymology of its own
+  (Russian меня, an inflection of я); `Resolver.lemma(always=True)`
+
 ## [0.6.0] - 2026-11-30
 
 ### Added

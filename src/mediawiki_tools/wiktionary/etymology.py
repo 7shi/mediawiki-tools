@@ -204,14 +204,15 @@ class Resolver:
             self.cache[key] = (t, body)
         return self.cache[key]
 
-    def lemma(self, code, title, text, depth=0):
+    def lemma(self, code, title, text, depth=0, always=False):
         """Follow form-of templates (inflected forms, alternative spellings) to the lemma
-        when the entry has no etymology of its own."""
-        if depth < 3 and not etym_text(text).strip():
+        when the entry has no etymology of its own, or with `always`, even when it has one
+        (Russian меня, an inflection of я with an etymology of its own)."""
+        if depth < 3 and (always or not etym_text(text).strip()):
             m = T.FORM_OF.search(text)
             if m and m[1] == code:
                 t, body = self.get(code, m[2])
-                if body: return self.lemma(code, t, body, depth + 1)
+                if body: return self.lemma(code, t, body, depth + 1, always)
         return title, text
 
     def ancestors(self, code, text, depth=0, etym_no=None, target="ine-pro"):

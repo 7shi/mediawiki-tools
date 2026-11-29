@@ -234,6 +234,8 @@ class TestLanguages:
 PAGES = dict(MODULES, **{
     "cor": ENTRY,
     "cordis": "==Latin==\n\n===Noun===\n# {{inflection of|la|cor||gen|s}}\n",
+    "corde": "==Latin==\n\n===Etymology===\nFrom {{inh|la|itc-pro|*kordi}}.\n\n"
+             "===Noun===\n# {{inflection of|la|cor||abl|s}}\n",
     "Reconstruction:Proto-Italic/kord": "===Etymology===\nFrom {{inh|itc-pro|ine-pro|*ḱḗr}}.\n\n"
                                         "====Descendants====\n* {{desc|la|cor}}\n",
     "Reconstruction:Proto-Indo-European/ḱḗr": "====Descendants====\n* {{l|itc-pro|*kord}}\n"
@@ -418,6 +420,9 @@ class TestCLI:
         assert capsys.readouterr().out.split("\n") == [
             "✓\tla\tcōr", "✓\tla\tcordis\tlemma cor", "✓\ten\theart\tno entry",
             "✗\tla\tcaput\tetymology: no ine-pro", "✗\tla\tnihil\tno entry", ""]
+        # an inflected form with an etymology of its own is still matched by its lemma
+        wikt_reach.main(["ine-pro", "*ḱḗr", "la:corde"])
+        assert capsys.readouterr().out == "✓\tla\tcorde\tlemma cor\n"
         wikt_reach.main(["-v", "ine-pro", "*ḱḗr", "la:cor"])
         assert capsys.readouterr().out == "✓\tla\tcor\tpath: ine-pro *ḱḗr\n"
         # an etymology citing the root that the root's lists do not reach: a one-way link, ✓
