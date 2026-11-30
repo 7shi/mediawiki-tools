@@ -121,6 +121,20 @@ Remarks that came out of this step went into the notes under each table: Wiktion
 "follow" and "see"; Greek χειμών has no PIE in its etymology; English I is given as \*eǵh₂óm rather than
 \*éǵh₂.
 
+## 6. Pronunciation
+
+The IPA column comes from each entry's Pronunciation section:
+
+```
+$ mediawiki-tools wikt-entry -s Pronunciation sq ujë
+====Pronunciation====
+* {{IPA|sq|/ˈujə/}}
+```
+
+Many entries list Tosk and Gheg (or finer dialect) forms; the standard (Tosk) one was taken. Four words
+have no Pronunciation section (motër, dhëmb, vit, plot); their transcriptions were read off the spelling
+and are set in italics.
+
 ## What was scripted
 
 Only the mechanical repetitions: printing the ancestor chain of a word list (step 3) and running
