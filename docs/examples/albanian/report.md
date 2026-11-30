@@ -126,3 +126,26 @@ The reconstructions are written as Wiktionary gives them.
 
 - plot: a participle-like formation (Latin com-plētus); full, полный and पूर्ण come from \*pl̥h₁nós, Greek
   πλήρης from the root.
+
+## Sound correspondences
+
+Many of the words above look heavily worn down: \*wĺ̥kʷos became ujk, \*h₃ókʷih₁ became sy. The
+changes are regular, though, and most can be seen in the tables themselves, with the Proto-Albanian
+column as the halfway stage. The list below is a simplified one: it gives the usual textbook
+correspondences, leaves out conditions and exceptions, and is not taken from Wiktionary as a whole.
+
+| Change | Examples in the tables |
+|---|---|
+| PIE \*o > a | \*nókʷts > \*naktā > natë; \*ǵómbʰos > \*ðámba- > dhëmb; \*sokʷos > \*ǵákə > gjak |
+| PIE \*ā (\*eh₂) and Proto-Albanian \*ā > o | \*mā́terā- > motër; \*mārwa > morr |
+| \*ḱ > th, \*ǵ (\*ǵʰ) > dh | \*ḱens- > \*θēm- > them; \*ǵómbʰos > dhëmb; \*h₂eyǵ- > \*aidzijā > dhi |
+| \*kʷ > s before front vowels | \*pénkʷe > \*pẽnsi > pesë; \*h₃ókʷih₁ > \*asī > sy |
+| \*s > sh | \*septḿ̥ > shtatë; \*mems- > \*miśśa > mish; \*sekʷ- > shoh |
+| initial \*s > gj before a stressed vowel | \*sokʷos > \*ǵákə > gjak (also gjashtë "six" < \*swéḱs, not in the tables) |
+| \*kt > t | \*naktā > natë |
+| final \*-ā > -ë | \*naktā > natë; \*udrjā > ujë; \*dāsrā > dorë |
+| other final vowels lost | \*ulka > ujk; \*wesi > vesh; \*druwa > dru |
+| \*n > r between vowels (Tosk only) | grurë, dimër, emër; Gheg keeps n: dimën [ˈdĩmən], emën |
+
+The last row explains the dialect forms in the Pronunciation sections: standard Albanian is based on
+Tosk, so it has the r forms.
