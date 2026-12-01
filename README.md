@@ -61,6 +61,22 @@ The CLI is `mediawiki-tools <COMMAND>` (`uv run mediawiki-tools <COMMAND>` insid
 | `cache` | `cache list` shows the caches (per dump and per MediaWiki version) with their sizes and whether a DB uses them; `cache prune` removes those no DB uses, `cache clean [WIKI...]` removes all (`-n`: dry run). Dumps and DBs are never touched |
 | `lua` | Run a wiki Lua module from the dump: `lua hi-translit tr हृदय` calls `export.tr`, `lua -t fer sga-IPA show fi0nd` expands `{{sga-IPA\|fi0nd}}` on the page "fer"; with `-t` but no arguments it stops with an error showing the page's calls of templates that invoke the module, such as `{{lt-pr\|kálnas}}` for `lt-pron show` (`--stdin` for batches, `--luajit`, `-w WIKI`; needs the `lua` extra, see below) |
 
+### Looking up a word in the English Wiktionary
+
+With the enwiktionary DB built (see [Downloading and building](#downloading-and-building-makefile)):
+
+```bash
+mediawiki-tools wikt-entry la cor                       # the Latin entry of "cor" (LANG is a code or a name: Latin)
+mediawiki-tools wikt-entry ine-pro '*ḱḗr'               # a reconstructed language gives its Reconstruction page
+mediawiki-tools wikt-entry -e sga cride                 # only the Etymology
+mediawiki-tools wikt-entry -s Descendants sla-pro '*sьrdьce'   # only matching subsections (Pronunciation, ...)
+mediawiki-tools search-title enwiktionary eriu          # when the spelling is uncertain -> Ériu
+mediawiki-tools search-title -l Latin enwiktionary cor  # restricted to one language
+mediawiki-tools mediawiki --raw enwiktionary cor        # the whole page, as is
+```
+
+`wikt-entry` retries without common macrons and accents, so `wikt-entry la cōr` also finds *cor*. A usual session finds the entry with `wikt-entry`, reads its etymology with `-e` and follows the chain upwards (`wikt-entry itc-pro '*kord'`, ...), and falls back on `search-title` when a form is not found. `wikt-cites`, `wikt-reach` and `lua` go further (words citing a term, descendants reaching given words, generated pronunciations and transliterations); [docs/research-workflow.md](docs/research-workflow.md) describes the whole workflow.
+
 ## Where dumps and DBs live
 
 Dumps and DBs are shared by multiple projects, so they are kept in a common data directory: `MEDIAWIKI_TOOLS_DATA` if the environment variable is set, otherwise `~/.local/share/mediawiki-tools`.
@@ -68,7 +84,7 @@ Dumps and DBs are shared by multiple projects, so they are kept in a common data
 ```
 <data>/downloads/<wiki>-<date>-pages-articles-multistream.xml.bz2
 <data>/db/<wiki>/<wiki>.db      with its intermediate TSVs (db-*.tsv); a usual place for collect-lang output (-o)
-<data>/cache/<wiki>-<date>/     files derived from one dump (e.g. <Language>.etymology.txt, lua/ for Lua modules); a new dump gets a new directory
+<data>/cache/<wiki>-<date>/     files derived from one dump (e.g. <Language>.etymology.txt, lua/ for Lua modules, titlekeys.db for search-title); a new dump gets a new directory
 <data>/scribunto/<version>/     Scribunto's Lua library for a MediaWiki version (lualib/)
 ```
 
