@@ -6,7 +6,7 @@ MEDIAWIKI_TOOLS_DATA if set, otherwise ~/.local/share/mediawiki-tools.
     <data>/downloads/<wiki>-<date>-pages-articles-multistream.xml.bz2
     <data>/db/<wiki>/<wiki>.db         (intermediate TSVs and collect-lang output go in the same directory)
     <data>/cache/<wiki>-<date>/        (files derived from one dump, e.g. <Language>.etymology.txt,
-                                        lua/ for extracted Lua modules)
+                                        lua/ for extracted Lua modules, titlekeys.db for search-title)
     <data>/scribunto/<version>/lualib/ (Scribunto's Lua library for a MediaWiki version)
 
 Caches (cache/, scribunto/) can be listed and removed with `mediawiki-tools cache`.
@@ -33,8 +33,12 @@ def db_path(wiki: str) -> Path:
 
 def dump_name(wiki: str) -> str:
     """`<wiki>-<date>` of the dump the DB of `wiki` was built from."""
+    return db_dump_name(db_path(wiki))
+
+def db_dump_name(db) -> str:
+    """`<wiki>-<date>` of the dump the DB file `db` was built from."""
     import sqlite3
-    with sqlite3.connect(db_path(wiki)) as conn:
+    with sqlite3.connect(db) as conn:
         target = conn.execute("SELECT value FROM settings WHERE key = 'target'").fetchone()[0]
     return os.path.basename(target).removesuffix(".bz2").removesuffix(".xml").removesuffix("-pages-articles-multistream")
 

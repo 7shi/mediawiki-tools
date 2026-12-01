@@ -2,7 +2,7 @@
 
 Caches are files derived from a dump or fetched on demand; they are rebuilt when needed:
 
-    <data>/cache/<wiki>-<date>/   per dump (etymology sections, extracted Lua modules, ...)
+    <data>/cache/<wiki>-<date>/   per dump (etymology sections, extracted Lua modules, search-title keys, ...)
     <data>/scribunto/<version>/   Scribunto's Lua library per MediaWiki version
 
 A cache is "in use" when a DB in <data>/db/ refers to it: the dump of <data>/db/<wiki>/<wiki>.db,

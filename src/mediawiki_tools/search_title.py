@@ -21,7 +21,9 @@ def build_parser(add_help=True):
         prog="mediawiki-tools search-title", description=HELP, add_help=add_help)
     parser.add_argument("db", help="DB file, or a wiki name (enwiktionary) for its DB in the common location")
     parser.add_argument("terms", nargs="*", metavar="TERM",
-                        help="terms to search; without terms, prefix counts are written to search-title.tsv")
+                        help="terms to search (the search keys of the titles are stored per dump; the first "
+                             "search builds them, about a minute for the English Wiktionary); "
+                             "without terms, prefix counts are written to search-title.tsv")
     parser.add_argument("-l", "--lang", metavar="LANGUAGE",
                         help="restrict to pages with this level-2 heading (Wiktionary language), "
                              "or to titles under a prefix such as 'Reconstruction:Proto-Celtic'; "
@@ -50,31 +52,118 @@ def resolve_lang(conn, lang, db=None):
         if conn.execute("SELECT 1 FROM langname WHERE name = ?", (name,)).fetchone(): return name
     raise SystemExit(f"language not found: {lang}")
 
+# Version of `key()`: bump it whenever `key()` or FOLD changes, so that stored keys are rebuilt.
+KEY_VERSION = 1
+KEYS_FILE = "titlekeys.db"
+NEAR = 8  # near matches shown when there is no exact one
+
+def fill_keys(kconn, db):
+    """Fill the table `keys(key, id)` of `kconn` with the keys of the ns=0 titles of `db`."""
+    kconn.execute("CREATE TEMP TABLE raw(key TEXT, id INTEGER)")
+    with sqlite3.connect(db) as conn:
+        count = conn.execute("SELECT COUNT(*) FROM pages WHERE ns = 0").fetchone()[0]
+        def rows():
+            for i, (id, title) in enumerate(conn.execute("SELECT id, title FROM pages WHERE ns = 0"), start=1):
+                if count >= 100000 and (i % 100000 == 0 or i == count):
+                    sys.stderr.write(f"\rbuilding title keys... {i:,} / {count:,}")
+                    sys.stderr.flush()
+                yield key(title), id
+        kconn.executemany("INSERT INTO raw VALUES (?, ?)", rows())
+        if count >= 100000: sys.stderr.write("\n")
+    kconn.execute("CREATE TABLE keys(key TEXT, id INTEGER, PRIMARY KEY(key, id)) WITHOUT ROWID")
+    kconn.execute("INSERT INTO keys SELECT key, id FROM raw ORDER BY key, id")
+    kconn.execute("DROP TABLE raw")
+
+def keys_path(db):
+    """The file of the stored keys of `db` (in the cache directory of its dump), or None for a DB that
+    does not record its dump."""
+    from . import paths
+    try:
+        return paths.data_dir() / "cache" / paths.db_dump_name(db) / KEYS_FILE
+    except (sqlite3.Error, TypeError):
+        return None
+
+def open_keys(db):
+    """A connection holding `keys(key, id)` for the ns=0 titles of `db`, attached to `db` as `w`.
+    The keys are stored per dump and built on first use (about a minute for the English Wiktionary);
+    a DB without a recorded dump gets them in memory."""
+    import os
+    path = keys_path(db)
+    if path is None:
+        kconn = sqlite3.connect(":memory:")
+        fill_keys(kconn, db)
+    else:
+        kconn = None
+        if path.exists():
+            kconn = sqlite3.connect(path)
+            try:
+                ok = kconn.execute("SELECT value FROM meta WHERE name = 'key_version'").fetchone() == (str(KEY_VERSION),)
+            except sqlite3.Error:
+                ok = False
+            if not ok: kconn.close(); kconn = None
+        if kconn is None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+            tmp.unlink(missing_ok=True)
+            try:
+                with sqlite3.connect(tmp) as b:
+                    fill_keys(b, db)
+                    b.execute("CREATE TABLE meta(name TEXT PRIMARY KEY, value TEXT)")
+                    b.execute("INSERT INTO meta VALUES ('key_version', ?)", (str(KEY_VERSION),))
+                b.close()
+                os.replace(tmp, path)  # atomic: a concurrent reader sees the old file or the complete new one
+            finally:
+                tmp.unlink(missing_ok=True)
+            kconn = sqlite3.connect(path)
+    kconn.execute("ATTACH DATABASE ? AS w", (str(db),))
+    return kconn
+
 def search(db, terms, lang=None):
     """Yield (term, hits). Exact key matches are returned as titles; otherwise up to 8 near prefix
-    matches (key at most 2 letters longer) prefixed with `~`."""
+    matches (key at most 2 letters longer, shortest first) prefixed with `~`."""
     with sqlite3.connect(db) as conn:
         if lang: lang = resolve_lang(conn, lang, db)
         if lang and ":" in lang:
+            # a title prefix holds few pages: key them here
             prefix = lang.rstrip("/") + "/"
             rows = conn.execute("SELECT title FROM pages WHERE title >= ? AND title < ?",
                                 (prefix, prefix[:-1] + "0"))
             titles = {t: t[len(prefix):] for (t,) in rows}
-        elif lang:
-            r = conn.execute("SELECT lid FROM langname WHERE name = ?", (lang,)).fetchone()
-            if not r: raise SystemExit(f"language not found: {lang}")
-            titles = {t: t for (t,) in conn.execute(
-                "SELECT title FROM pages JOIN idlang ON pages.id = idlang.id WHERE lid = ? AND ns = 0", r)}
         else:
-            titles = {t: t for (t,) in conn.execute("SELECT title FROM pages WHERE ns = 0")}
-    idx = {}
-    for t, short in titles.items(): idx.setdefault(key(short), []).append(t)
-    for w in terms:
-        k = key(w)
-        hits = idx.get(k, [])
-        if not hits:
-            hits = ["~" + t for kk, ts in idx.items() if kk.startswith(k) and len(kk) <= len(k) + 2 for t in ts][:8]
-        yield w, hits
+            titles = None
+            lid = None
+            if lang:
+                r = conn.execute("SELECT lid FROM langname WHERE name = ?", (lang,)).fetchone()
+                if not r: raise SystemExit(f"language not found: {lang}")
+                lid = r[0]
+    if titles is not None:
+        idx = {}
+        for t, short in titles.items(): idx.setdefault(key(short), []).append(t)
+        for w in terms:
+            k = key(w)
+            hits = idx.get(k, [])
+            if not hits:
+                near = sorted((len(kk), kk) for kk in idx if kk.startswith(k) and len(kk) <= len(k) + 2)
+                hits = ["~" + t for _, kk in near for t in idx[kk]][:NEAR]
+            yield w, hits
+        return
+    kconn = open_keys(db)
+    try:
+        scope = "" if lid is None else " AND EXISTS (SELECT 1 FROM w.idlang i WHERE i.id = k.id AND i.lid = :lid)"
+        exact = ("SELECT p.title FROM keys k JOIN w.pages p ON p.id = k.id WHERE k.key = :k" + scope +
+                 " ORDER BY k.id")
+        near = ("SELECT p.title FROM keys k JOIN w.pages p ON p.id = k.id"
+                " WHERE k.key > :k AND k.key < :end AND length(k.key) <= :n" + scope +
+                f" ORDER BY length(k.key), k.key, k.id LIMIT {NEAR}")
+        for w in terms:
+            k = key(w)
+            hits = [t for (t,) in kconn.execute(exact, {"k": k, "lid": lid})]
+            if not hits:
+                hits = ["~" + t for (t,) in kconn.execute(
+                    near, {"k": k, "end": k + "\U0010ffff", "n": len(k) + 2, "lid": lid})]
+            yield w, hits
+    finally:
+        kconn.close()
 
 def run(args):
     from .paths import resolve_db

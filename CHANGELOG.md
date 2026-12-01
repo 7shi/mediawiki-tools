@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `search-title` stores the search keys of the titles per dump (`<data>/cache/<wiki>-<date>/titlekeys.db`) and
+  looks terms up in them: a search takes a fraction of a second instead of a minute (English Wiktionary), after
+  a first search that builds the keys (about 1.5 minutes, 200 MB); `KEY_VERSION` rebuilds them when `key()`
+  changes. Near matches are listed shortest first
+
 ## [0.7.0] - 2026-11-30
 
 ### Added

@@ -398,6 +398,30 @@ class TestSearchTitle:
         with pytest.raises(SystemExit):
             list(search_title.search(db, ["x"], "Proto-Nothing"))
 
+    def test_stored_keys(self, tmp_path, monkeypatch):
+        monkeypatch.setenv(paths.ENV, str(tmp_path))
+        db = tmp_path / "x.db"
+        self.make_db(db)
+        with sqlite3.connect(db) as conn:
+            conn.executescript("""
+                CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT);
+                INSERT INTO settings VALUES ('target', '/d/sgawiktionary-20260601-pages-articles-multistream.xml.bz2');
+                INSERT INTO pages VALUES (6, 0, 0, 0, 'beiride'), (7, 0, 0, 0, 'beirithe');
+            """)
+        keys = tmp_path / "cache" / "sgawiktionary-20260601" / search_title.KEYS_FILE
+        assert dict(search_title.search(db, ["eriu", "bei", "beir"], "Old Irish")) == {
+            "eriu": ["Ériu"], "bei": [], "beir": ["~beirid"]}   # beir is Irish
+        assert keys.exists()
+        # without a language: near matches shortest first, at most 2 letters longer
+        assert dict(search_title.search(db, ["eriu", "beiri", "beir"])) == {
+            "eriu": ["Ériu"], "beiri": ["~beirid", "~beiride"], "beir": ["beir"]}
+        # stored keys of another key version are rebuilt
+        with sqlite3.connect(keys) as k:
+            k.execute("UPDATE meta SET value = '0'")
+            k.execute("DELETE FROM keys")
+        assert dict(search_title.search(db, ["eriu"])) == {"eriu": ["Ériu"]}
+        assert [p.name for p in keys.parent.iterdir()] == [search_title.KEYS_FILE]
+
     def test_key(self):
         assert search_title.key("Þórr-·") == "thorr"
         assert search_title.key("*pílˀnas") == "pilnas" and search_title.key("gʷʰer") == "gwher"
