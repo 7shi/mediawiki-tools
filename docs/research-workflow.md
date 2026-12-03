@@ -88,3 +88,10 @@ The first `wikt-cites` for a language builds its cache of Etymology sections, wh
 [examples/albanian/](examples/albanian/README.md) records a whole small study done this way: 48 basic
 Albanian words inherited from Proto-Indo-European, with cognates in Latin, Greek, Sanskrit, English and
 Russian ([the result](examples/albanian/report.md)), and the commands and decisions that led to it.
+
+[examples/modern-greek/](examples/modern-greek/README.md) is a study of another kind: which Modern Greek
+words Wiktionary tags as calques or semantic loans of Western words (1,188 entries, read with
+`wikt-cites -c`), which loans of the same words stand beside them, and what the entries confirm of the
+claims of an outline written from memory ([the result](examples/modern-greek/report.md)). Its
+[plan](examples/modern-greek/PLAN.md) records the numbers found while planning and the decisions taken
+before writing.
