@@ -2,8 +2,8 @@
 
 A worked example of [researching interactively](../../research-workflow.md): which Modern Greek words does
 the English Wiktionary record as calques or semantic loans of Western words, and which loans of the same
-words stand beside them? The result is [report.md](report.md). This file records how it was made: the
-commands, what they showed, and the decisions taken along the way. [PLAN.md](PLAN.md) is the plan written
+words stand beside them? The result is [report.md](report.md), with a [Japanese translation](report-ja.md).
+This file records how it was made: the commands, what they showed, and the decisions taken along the way. [PLAN.md](PLAN.md) is the plan written
 before the report, with the numbers found while planning.
 
 The seed was an outline written from memory by an LLM: eight Greek words presented as calques of Western

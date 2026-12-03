@@ -2,8 +2,8 @@
 
 A worked example of [researching interactively](../research-workflow.md): which basic Albanian words go
 back to Proto-Indo-European, and what are their relatives in the better-known languages? The result is
-[report.md](report.md), a table of 48 words. This file records how it was made: the commands, what they
-showed, and the decisions taken along the way.
+[report.md](report.md), a table of 48 words, with a [Japanese translation](report-ja.md). This file records
+how it was made: the commands, what they showed, and the decisions taken along the way.
 
 Albanian makes a good test. It is a branch of its own, like Armenian or Greek, but most of its vocabulary
 was borrowed (from Latin, Greek, Slavic and Turkish), so whether a word is inherited is a real question,
