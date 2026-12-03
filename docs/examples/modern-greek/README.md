@@ -7,9 +7,10 @@ This file records how it was made: the commands, what they showed, and the decis
 before the report, with the numbers found while planning.
 
 The seed was an outline written from memory by an LLM: eight Greek words presented as calques of Western
-words, three pairs said to coexist by register, and three old Latin loans. It was not a source. Its claims
-are listed in the report, and each was checked against the entries: a word counts as a calque only when its
-etymology carries a calque template.
+words, three pairs said to coexist by register, and three old Latin loans. It was not a source. Each of its
+claims was checked against the entries: a word counts as a calque only when its etymology carries a calque
+template. The report was later rearranged around one question, whether Greek took Western words
+systematically by translating them, and no longer refers to the outline.
 
 Commands are run in this repository with `uv run mediawiki-tools …`; the English Wiktionary DB (dump of
 2026-06-01) was built with `make db` beforehand.

@@ -91,7 +91,6 @@ Russian ([the result](examples/albanian/report.md)), and the commands and decisi
 
 [examples/modern-greek/](examples/modern-greek/README.md) is a study of another kind: which Modern Greek
 words Wiktionary tags as calques or semantic loans of Western words (1,188 entries, read with
-`wikt-cites -c`), which loans of the same words stand beside them, and what the entries confirm of the
-claims of an outline written from memory ([the result](examples/modern-greek/report.md)). Its
-[plan](examples/modern-greek/PLAN.md) records the numbers found while planning and the decisions taken
-before writing.
+`wikt-cites -c`), which loans of the same words stand beside them, and how systematic the translation is
+([the result](examples/modern-greek/report.md)). Its [plan](examples/modern-greek/PLAN.md) records the
+numbers found while planning and the decisions taken before writing.

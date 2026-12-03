@@ -1,8 +1,9 @@
 # Modern Greek calques of Western words and the loans beside them
 
-Which Modern Greek words the English Wiktionary records as **calques** or **semantic loans** of Western
-words, from which languages, and which loans of the same words stand beside them. The starting point was an
-outline written from memory by an LLM, whose fourteen words are checked here one by one. How the lists were
+Did Modern Greek take Western words systematically by translating them, rather than by borrowing them?
+This report answers from what the English Wiktionary records: which Modern Greek words it tags as
+**calques** or **semantic loans** of Western words, from which languages, how they are built, when they are
+dated, which loans of the same words stand beside them, and what the tags leave out. How the lists were
 made is described in [README.md](README.md); [PLAN.md](PLAN.md) is the plan written before them.
 
 Source: English Wiktionary, dump of 2026-06-01 ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)).
@@ -36,7 +37,7 @@ Nothing is said here that an entry does not say.
   la-med Medieval Latin, la-new New Latin, la-vul Vulgar Latin; mul Translingual (here scientific names,
   such as Arachnida); el-kth Katharevousa.
 
-## 1. Census
+## 1. Scale and source languages
 
 The `==Greek==` entries of the dump with an Etymology section are 15,058. Of them, 1,188 carry a calque
 template for Modern Greek, 1,316 templates in all.
@@ -74,6 +75,49 @@ slogan), and four entries have both a calque and a semantic-loan template.
 For scale: 7,546 entries cite Ancient Greek or one of its stages (4,472 inherited, 1,825 borrowed, 1,248
 derived, 1 calque), and 303 cite Ottoman Turkish (266 borrowed, 35 derived, 2 calques).
 
+- 1,188 of the 15,058 entries with an etymology (8%) carry a calque or semantic-loan template, and French
+  stands in 800 of them, two thirds.
+- By the relation of each entry to the language (second table), translation outnumbers borrowing for
+  French (798 calques and semantic loans against 447 loans) and German (94 against 32); the two are about
+  even for English (289 against 267); borrowing prevails for Italian (270 against 23). Latin is cited
+  mostly through `{{der}}` (305), as in the words of section 5.
+
+## 2. How they are built
+
+Calques (614 entries) and semantic loans (577) are about as many: nearly half of the entries do not make a
+new word but give an existing one a new sense.
+
+**Calques: a Greek part for each foreign part.** Three common words show the pattern:
+
+| Word | Wiktionary's etymology |
+|---|---|
+| τηλεόραση "television" | from `{{af\|el\|τηλε-\|όραση}}`, "far" + "vision", a `{{calque\|el\|fr\|télévision}}` |
+| αυτοκίνητο "car" | from `{{der\|el\|grc\|αὐτοκίνητος}}` "self-moved"; `{{cal\|el\|fr\|automobile}}` |
+| υπολογιστής "computer" | `{{cal\|el\|fr\|calculateur}}` "calculating person", after English calculator, with `{{af\|el\|υπολογίζω\|-τής}}` |
+
+τηλεόραση is marked from both sides: its own entry has the calque template, and the entry of French
+télévision lists it under Descendants with `clq=1`. The Ancient Greek page αὐτοκίνητος does not exist: the
+form named for αυτοκίνητο is a red link.
+
+A foreign element can be rendered the same way in a series. The words built with αλεξι- "protection,
+deflection" are all `{{calque|el|fr|…}}` of French words in para-/pare-:
+
+| French | Greek | Wiktionary's etymology |
+|---|---|---|
+| parachute | αλεξίπτωτο | αλεξι- + πτώση "fall"; first attested 1874 |
+| parapluie | αλεξιβρόχιο | αλεξι- + βροχή "rain"; attested since 1897 in Katharevousa as ἀλεξιβρόχιον |
+| parafoudre | αλεξικέραυνο | αλεξι- + κεραυνός "thunderbolt"; first attested 1782 |
+| pare-feu | αλεξίπυρος | αλεξι- + πυρ "fire"; first attested 1861 |
+| parasol | αλεξήλιο | αλεξ- + ήλιος "sun" |
+
+Phrases and names are calqued word by word (Μεσαίωνας ← Moyen Âge, ανώνυμη εταιρεία ← Société Anonyme,
+Ηνωμένες Πολιτείες ← United States), and so are the names of taxa (αραχνίδια ← Arachnida).
+
+**Semantic loans: an older word with a new sense.** επιρροή "influence" is a learned borrowing
+`{{lbor|el|grc|ἐπιρροή}}` "inflow, influx", with `{{sl|el|fr|influence}}`; the Ancient Greek page ἐπιρροή
+does not exist either. The loan is usually one sense of a word that has others (σειρά "TV series", ρήγας
+"king" in its second meaning; section 4).
+
 **Examples** (the template of each entry, read one by one; Greek ← foreign word)
 
 - French calques: θερμοκήπιο ← serre chaude, δειγματοληψία ← prise d'échantillons, οπλοκατοχή ← détention
@@ -105,54 +149,59 @@ derived, 1 calque), and 303 cite Ottoman Turkish (266 borrowed, 35 derived, 2 ca
   Белору́ссия, Κόκκινος Στρατός ← Кра́сная а́рмия), γύρος ← döner, and two with Greek itself as the source:
   άλογο, whose sense "horsepower" is a semantic loan of ίππος, and εμβολιάζω, a calque of μπολιάζω.
 
-**Sources.** 730 of the 1,188 entries cite a reference in their etymology, the Dictionary of Standard Modern
-Greek (`{{R:DSMG}}`) in 659. Semantic loans are better sourced than calques: 443 of the 577 entries with a
-semantic-loan template cite a reference, 290 of the 614 with a calque template.
-
 **Parts of speech.** By the part-of-speech headings (an entry may have several, one per Etymology section):
 702 noun headings, 242 adjective, 209 verb, 28 proper noun, 23 participle, 41 others (adverbs, phrases,
 suffixes, …).
 
-## 2. The fourteen words of the outline
+## 3. Dates and Katharevousa
 
-| The outline has | Wiktionary's etymology | Class |
+The template names the model, not the date (see the legend); dates come from the wording of the
+etymologies. The αλεξι- calques are first attested in 1782, 1861, 1874 and 1897 (section 2), and the
+words dated in Katharevousa below run from 1728 to 1897, fifteen of the seventeen from 1833 on.
+
+84 etymologies mention Katharevousa: 67 by name, and 17 more only through `el-kth`, the code Wiktionary
+gives the variety, used as a language in templates (`{{lbor|el|el-kth|ἀγαπόρνις}}`,
+`{{bor+|el|el-kth|αποσύνδεσις}}`). Read one by one, they fall into four groups.
+
+**A word dated in Katharevousa (17).** "Attested since 1856 in Katharevousa as θερμοκήπιον":
+
+| Year | Word | Form in Katharevousa |
 |---|---|---|
-| επιρροή "influence" | learned borrowing `{{lbor\|el\|grc\|ἐπιρροή}}` "inflow, influx", with `{{sl\|el\|fr\|influence}}` | semantic loan (tagged) |
-| εντύπωση "impression" | from Hellenistic `{{inh\|el\|grc-koi\|ἐντύπωσις}}` + `-ση` | etymology, no tag |
-| διαδίκτυο "internet" | `{{compound\|el\|διά\|δίκτυο}}`, "by" + "network" | etymology, no tag |
-| υπεραγορά "supermarket" | none | no etymology |
-| τηλεόραση "television" | from `{{af\|el\|τηλε-\|όραση}}`, "far" + "vision", a `{{calque\|el\|fr\|télévision}}` | calque (tagged) |
-| αυτοκίνητο "car" | from `{{der\|el\|grc\|αὐτοκίνητος}}` "self-moved"; `{{cal\|el\|fr\|automobile}}` | calque (tagged) |
-| υπολογιστής "computer" | `{{cal\|el\|fr\|calculateur}}` "calculating person", after English calculator, with `{{af\|el\|υπολογίζω\|-τής}}` | calque (tagged) |
-| λογισμικό "software" | none | no etymology |
-| σούπερ μάρκετ "supermarket" | no page under this spelling; σουπερμάρκετ is "borrowed from `{{bor\|el\|en\|supermarket}}`" | loanword (tagged) |
-| ίντερνετ "internet" | from `{{bor\|el\|en\|internet}}` | loanword (tagged) |
-| κομπιούτερ "computer" | a page without etymology and without a label | loanword, untagged |
-| πόρτα "door" | `{{inh\|el\|gkm\|-}}`, from late `{{inh\|el\|grc-koi\|πόρτα}}`, itself borrowed from `{{der\|el\|la\|porta}}` "gate, entrance" | inherited; the Latin origin is recorded |
-| σπίτι "house" | `{{inh\|el\|gkm\|σπίτιν}}`, from earlier or `{{inh\|el\|grc-koi\|ὁσπίτιον}}`, from `{{der\|el\|la\|hospitium}}` "lodgings" | inherited; the Latin origin is recorded |
-| κάστρο "castle" | `{{inh\|el\|gkm\|κάστρον}}`, from `{{der\|el\|la\|castrum}}`, from `{{der\|el\|itc-pro\|*kastrom}}` | inherited; the Latin origin is recorded |
+| 1728 | αρχιπέλαγος | ἀρχιπέλαγος |
+| 1766 | θερμόμετρο (first attested by Nikephoros Theotokis) | θερμόμετρον |
+| 1833 | αυτοδικία | αὐτοδικία |
+| 1833 | συνταξιούχος | συνταξιοῦχος |
+| 1835 | χειροκρότημα (in the plural) | χειροκροτήματα |
+| 1838 | ψηφοδέλτιο | ψηφοδέλτιον |
+| 1856 | θερμοκήπιο | θερμοκήπιον |
+| 1871 | μετάλλιο | μετάλλιον |
+| 1873 | απέταλος | ἀπέταλος |
+| 1881 | ωρίμανση | ὡρίμανσις |
+| 1886 | χαρτομάντης | χαρτομάντις |
+| 1887 | άσφαιρος | ἄσφαιρος |
+| 1887 | διαφήμιση (with its modern sense) | διαφήμισις |
+| 1888 | αποχωρητήριο | ἀποχωρητήριον |
+| 1888 | ψευδαίσθηση | ψευδαίσθησις |
+| 1891 | σφυγμομέτρηση | σφυγμομέτρησις |
+| 1897 | αλεξιβρόχιο | ἀλεξιβρόχιον |
 
-- Of the eight words presented as calques, four carry a tag (one as a semantic loan), two have an etymology
-  without one, and two have no etymology.
-- The Ancient Greek pages ἐπιρροή and αὐτοκίνητος do not exist: the forms named for επιρροή and αυτοκίνητο
-  are red links.
-- Of the three pairs said to coexist, none is a tagged pair: υπεραγορά and κομπιούτερ have no etymology, and
-  διαδίκτυο names no model.
-- τηλεόραση is marked from both sides: its own entry has the calque template, and the entry of French
-  télévision lists it under Descendants with `clq=1`.
+**Katharevousa as the source of the word or of its base (39).** "From Katharevousa καθυστέρησις", "Via
+Katharevousa" (κοιτίδα), "Inherited from Katharevousa ἀναφυτεύω", "Probably from Katharevousa σαγόνιον"
+(σαγόνι), and the borrowings from `el-kth` (αγαπόρνις, αποσύνδεση, σημειωματάριο, ταχυδρομείο, …).
 
-The structure that the outline describes, a prefix and a root replaced one by one, is tagged as such in
-the words built with αλεξι- "protection, deflection" (all `{{calque|el|fr|…}}`):
+**Set phrases and stereotyped expressions (7).** κατά πάσα πιθανότητα and εν πάση περιπτώσει, "Katharevousa
+set phrase"; εν τη γενέσει and εν τω γίγνεσθαι, "Learned stereotypical Katharevousa expression"; εις
+μνήμην, τι δέον γενέσθαι and το δέον γενέσθαι, a learned "stereotype expression from Katharevousa".
 
-| French | Greek | Wiktionary's etymology |
-|---|---|---|
-| parachute | αλεξίπτωτο | αλεξι- + πτώση "fall"; first attested 1874 |
-| parapluie | αλεξιβρόχιο | αλεξι- + βροχή "rain"; attested since 1897 in Katharevousa as ἀλεξιβρόχιον |
-| parafoudre | αλεξικέραυνο | αλεξι- + κεραυνός "thunderbolt"; first attested 1782 |
-| pare-feu | αλεξίπυρος | αλεξι- + πυρ "fire"; first attested 1861 |
-| parasol | αλεξήλιο | αλεξ- + ήλιος "sun" |
+**Other mentions (21).** A form "found in Katharevousa" (κόπτω), an infinitive "used in Katharevousa"
+(γενέσθαι), a calque made "via Katharevousa" (αεροπλανοφόρο), a word with a "formal Katharevousa ending
+-ον" called a misconstruction (αεροδρόμιον), "Formal syntax as in Katharevousa" (εκ των υστέρων);
+δωδεκαθεϊσμός and τοπωνυμία name it only inside a reference.
 
-## 3. Calque and loan of one word
+15 of the calque and semantic-loan entries of the census are among the 84 (θερμοκήπιο, Μεσαίωνας,
+μειονότητα, τις προάλλες, …).
+
+## 4. Calque and loan of one word
 
 Eleven foreign words have both a tagged calque or semantic loan and a tagged loan in Greek (sl = `{{sl}}`;
 a loan without an etymology, such as κομπιούτερ, cannot be found this way):
@@ -171,25 +220,17 @@ a loan without an etymology, such as κομπιούτερ, cannot be found this 
 | Italian schizzo | σχέδιο, in the sense "design, draft" (sl) | σκίτσο |
 | Latin a posteriori | εκ των υστέρων (calque) | α ποστεριόρι, αποστεριόρι |
 
-- Nine of the eleven are semantic loans: an older Greek word with one sense after the foreign word, often
-  one sense among several (ρήγας "king", whose second meaning is the loan). Two are calques of new
-  formations (πρωτοπορία, εκ των υστέρων).
-- Wiktionary marks χάρτης and κάρτα as doublets (`{{doublet}}`) in both entries.
-- One remark on register in the lot: μπαρδόν is a phonetic transfer of pardon "in an attempt to make it
-  sound more formal".
+**Registers.** Three pairs of a Greek word and an English loan for things of modern life are recorded as
+coexisting, without a label of register:
 
-**Registers.** The outline says that the purified word is used in public, in the press and in writing, and
-the loanword in everyday conversation. Wiktionary records that its three pairs coexist, and says nothing
-of their register:
-
-- ίντερνετ gives διαδίκτυο as its synonym.
+- ίντερνετ (`{{bor|el|en|internet}}`) gives διαδίκτυο as its synonym.
 - κομπιούτερ and υπολογιστής give each other as synonyms ("electronic computer").
-- σουπερμάρκετ gives υπεραγορά as its synonym; υπεραγορά ("hypermarket, supermarket") lists σουπερμάρκετ
-  among its related terms.
+- σουπερμάρκετ (`{{bor|el|en|supermarket}}`) gives υπεραγορά as its synonym; υπεραγορά ("hypermarket,
+  supermarket") lists σουπερμάρκετ among its related terms.
 
-No definition of these six words carries a label of register. The `{{lb}}` labels on them and on the other
-seed words are topics and the like: computing (διαδίκτυο, ίντερνετ, λογισμικό), technology (υπολογιστής),
-loosely (the "bus, truck" sense of αυτοκίνητο).
+They are not among the eleven above: κομπιούτερ and υπεραγορά have no etymology, and διαδίκτυο names no
+model (section 6). No definition of these six words carries a label of register. The `{{lb}}` labels on
+them are topics and the like: computing (διαδίκτυο, ίντερνετ), technology (υπολογιστής).
 
 Over whole groups, the labels show the contrast, thinly. An entry counts when one of its definition lines
 carries the label:
@@ -204,10 +245,10 @@ carries the label:
 A loanword here is an entry whose relation to one of the four languages is "borrowed" (see "Relation" in
 the legend). Kaliarda is, in Wiktionary's entry, a cant of Greece.
 
-## 4. Words that go back to Latin through older stages of Greek
+## 5. The older layer: Latin through older stages of Greek
 
-The third group of the outline is three old words said to lie outside the purification. Wiktionary records
-the Latin words the outline gives, through Koine and Byzantine Greek:
+Beside the calques stands an older layer of Latin words. Their entries go back to Latin through Koine and
+Byzantine Greek, and call the Greek stages inherited:
 
 | Word | Wiktionary's etymology |
 |---|---|
@@ -215,10 +256,9 @@ the Latin words the outline gives, through Koine and Byzantine Greek:
 | σπίτι "house, home" | `{{inh\|el\|gkm\|σπίτιν}}`, from earlier or `{{inh\|el\|grc-koi\|ὁσπίτιον}}`, from `{{der\|el\|la\|hospitium}}` "lodgings" |
 | κάστρο "castle" | `{{inh\|el\|gkm\|κάστρον}}`, from `{{der\|el\|la\|castrum}}`, from `{{der\|el\|itc-pro\|*kastrom}}` |
 
-They belong to a larger class. 382 entries cite a Latin term or a variety of Latin with an inh/der/bor
-template: the 379 that `wikt-cites Greek la` lists, and βούρτσα, πιάτο and πόθος, which name none
-(`{{der|el|la-vul|-}}` in βούρτσα and πιάτο, `{{lbor|el|la-new|-}}` in πόθος). Sorted by the Etymology
-section that cites Latin:
+382 entries cite a Latin term or a variety of Latin with an inh/der/bor template: the 379 that
+`wikt-cites Greek la` lists, and βούρτσα, πιάτο and πόθος, which name none (`{{der|el|la-vul|-}}` in
+βούρτσα and πιάτο, `{{lbor|el|la-new|-}}` in πόθος). Sorted by the Etymology section that cites Latin:
 
 | Class | Entries |
 |---|---|
@@ -396,58 +436,44 @@ Other codes in the table: ar Arabic, cu-bgm Middle Bulgarian, fr French, fro Old
 Proto-Germanic, it Italian, ota Ottoman Turkish, scn Sicilian, sla-pro Proto-Slavic, sq Albanian, vec
 Venetan.
 
-## 5. Katharevousa
+## 6. What the tags do not show
 
-84 etymologies mention Katharevousa: 67 by name, and 17 more only through `el-kth`, the code Wiktionary
-gives the variety, used as a language in templates (`{{lbor|el|el-kth|ἀγαπόρνις}}`,
-`{{bor+|el|el-kth|αποσύνδεσις}}`). Read one by one, they fall into four groups.
+**Untagged words.** The census counts only words whose etymology carries a calque template. Words of modern
+life whose parts match a foreign word may have an etymology without a tag, or none:
 
-**A word dated in Katharevousa (17).** "Attested since 1856 in Katharevousa as θερμοκήπιον":
-
-| Year | Word | Form in Katharevousa |
+| Word | Wiktionary's etymology | Class |
 |---|---|---|
-| 1728 | αρχιπέλαγος | ἀρχιπέλαγος |
-| 1766 | θερμόμετρο (first attested by Nikephoros Theotokis) | θερμόμετρον |
-| 1833 | αυτοδικία | αὐτοδικία |
-| 1833 | συνταξιούχος | συνταξιοῦχος |
-| 1835 | χειροκρότημα (in the plural) | χειροκροτήματα |
-| 1838 | ψηφοδέλτιο | ψηφοδέλτιον |
-| 1856 | θερμοκήπιο | θερμοκήπιον |
-| 1871 | μετάλλιο | μετάλλιον |
-| 1873 | απέταλος | ἀπέταλος |
-| 1881 | ωρίμανση | ὡρίμανσις |
-| 1886 | χαρτομάντης | χαρτομάντις |
-| 1887 | άσφαιρος | ἄσφαιρος |
-| 1887 | διαφήμιση (with its modern sense) | διαφήμισις |
-| 1888 | αποχωρητήριο | ἀποχωρητήριον |
-| 1888 | ψευδαίσθηση | ψευδαίσθησις |
-| 1891 | σφυγμομέτρηση | σφυγμομέτρησις |
-| 1897 | αλεξιβρόχιο | ἀλεξιβρόχιον |
+| εντύπωση "impression" | from Hellenistic `{{inh\|el\|grc-koi\|ἐντύπωσις}}` + `-ση` | etymology, no tag |
+| διαδίκτυο "internet" | `{{compound\|el\|διά\|δίκτυο}}`, "by" + "network" | etymology, no tag |
+| υπεραγορά "supermarket" | none | no etymology |
+| λογισμικό "software" | none | no etymology |
+| κομπιούτερ "computer" | a page without etymology and without a label | loanword, untagged |
 
-**Katharevousa as the source of the word or of its base (39).** "From Katharevousa καθυστέρησις", "Via
-Katharevousa" (κοιτίδα), "Inherited from Katharevousa ἀναφυτεύω", "Probably from Katharevousa σαγόνιον"
-(σαγόνι), and the borrowings from `el-kth` (αγαπόρνις, αποσύνδεση, σημειωματάριο, ταχυδρομείο, …).
+Whatever their history, these words are outside the counts of this report, and a loan without an
+etymology, such as κομπιούτερ, cannot be paired with a calque (section 4).
 
-**Set phrases and stereotyped expressions (7).** κατά πάσα πιθανότητα and εν πάση περιπτώσει, "Katharevousa
-set phrase"; εν τη γενέσει and εν τω γίγνεσθαι, "Learned stereotypical Katharevousa expression"; εις
-μνήμην, τι δέον γενέσθαι and το δέον γενέσθαι, a learned "stereotype expression from Katharevousa".
+**References.** 730 of the 1,188 entries cite a reference in their etymology, the Dictionary of Standard
+Modern Greek (`{{R:DSMG}}`) in 659. Semantic loans are better sourced than calques: 443 of the 577 entries
+with a semantic-loan template cite a reference, 290 of the 614 with a calque template.
 
-**Other mentions (21).** A form "found in Katharevousa" (κόπτω), an infinitive "used in Katharevousa"
-(γενέσθαι), a calque made "via Katharevousa" (αεροπλανοφόρο), a word with a "formal Katharevousa ending
--ον" called a misconstruction (αεροδρόμιον), "Formal syntax as in Katharevousa" (εκ των υστέρων);
-δωδεκαθεϊσμός and τοπωνυμία name it only inside a reference.
+**One side only.** The mark is in the Greek entry; the entry of the foreign word rarely returns it (ten of
+the 344 French calques, see the legend).
 
-15 of the calque and semantic-loan entries of the census are among the 84 (θερμοκήπιο, Μεσαίωνας,
-μειονότητα, τις προάλλες, …). The history of Katharevousa itself is not told here; see
-[Wikipedia](https://en.wikipedia.org/wiki/Katharevousa).
+**History.** Wiktionary does not tell the history of the language question or of Katharevousa; it gives
+dates of words (section 3). See [Wikipedia](https://en.wikipedia.org/wiki/Katharevousa).
 
-## 6. The claims of the outline against Wiktionary
+## 7. Summary
 
-| The outline says | Wiktionary records |
+| Question | What Wiktionary records |
 |---|---|
-| **Word for word.** influence (in- + fluere) → επιρροή (επί- + ροή); impression (in- + premere) → εντύπωση (εν- + τύπωση); internet (inter- + net) → διαδίκτυο (δια- "between" + δίκτυο); supermarket (super- + market) → υπεραγορά (υπερ- + αγορά). | Recorded for one word, and otherwise: επιρροή is a semantic loan of French influence, in a word learned from Ancient Greek ἐπιρροή. For εντύπωση and διαδίκτυο the etymology gives the Greek parts and names no model (and glosses διά "by"). υπεραγορά has no etymology. |
-| **The Latin part of a hybrid replaced.** television → τηλεόραση, automobile → αυτοκίνητο. | Both are calques, of the French words télévision and automobile. |
-| **Free translation or coinage.** computer → υπολογιστής, software → λογισμικό. | υπολογιστής is a calque, of French calculateur "calculating person", after English calculator. λογισμικό has no etymology. |
-| **History.** The Katharevousa movement, promoted as state policy after the independence of the 19th century, drove out Turkish, Italian and French words; Dimotiki became the official language in 1976. | Not in Wiktionary. It mentions Katharevousa in 84 etymologies and dates 17 words in it, from 1728 to 1897 (section 5). |
-| **Register.** The purified word in public use and in writing, the loanword in everyday conversation: υπεραγορά / σούπερ μάρκετ, διαδίκτυο / ίντερνετ, υπολογιστής / κομπιούτερ. | The three pairs are recorded as synonyms or related terms, without a label of register. Over whole groups, "colloquial", "informal", "slang" and the like stand on 52 of 994 loanwords and 5 of 1,187 calques and semantic loans; "formal", "learned" and "literary" on 33 of the latter and 1 of the loanwords (section 3). |
-| **Old loans.** πόρτα < porta, σπίτι < hospitium, κάστρο < castrum came in under Rome and Byzantium, are assimilated basic words, and were hardly objects of the purification. | The Latin words are those, through Koine and Byzantine Greek; only πόρτα's entry says "borrowed". That they lay outside the purification is not said. They are three of the 143 words whose etymology goes back to Latin that way (section 4). |
+| How many? | 1,188 of 15,058 Greek entries with an etymology (8%) carry a calque or semantic-loan template, 1,316 templates in all (section 1). |
+| From which languages? | French in 800, English in 289, German in 94; Translingual, Latin and Italian in a few dozen each (section 1). |
+| Translated or borrowed? | Translated more often than borrowed from French (798 against 447) and German (94 against 32), about evenly from English (289 against 267), mostly borrowed from Italian (23 against 270) (section 1). |
+| How? | New words built part by part (614 entries with a calque template), including series such as αλεξι- for French para-/pare-, and older words given a new sense (577 with a semantic-loan template) (section 2). |
+| When? | Seventeen words dated in Katharevousa, 1728 to 1897, fifteen of them from 1833 on; the αλεξι- calques from 1782 to 1897 (section 3). |
+| Both ways for one word? | Rarely tagged: eleven foreign words have both a calque or semantic loan and a loan (section 4). |
+| Register? | "Colloquial", "informal", "slang" and the like on 52 of 994 loanwords and 5 of 1,187 calques and semantic loans; "formal", "learned" and "literary" on 33 of the latter and 1 of the loanwords (section 4). |
+| And the older Latin words? | 143 words go back to Latin through Koine, Byzantine or Ancient Greek, inherited, not calqued (section 5). |
+| What is left out? | Words without a tag or without an etymology, whatever their parts (section 6). |
+
+The entries give the pattern, not the intent: whether the translation was a policy is not said in them.
