@@ -20,6 +20,11 @@ FLAT = re.compile(r"\{\{([^{}|]+)\|([^{}]*)\}\}")
 SOURCE = {"inh", "inh+", "der", "der+", "bor", "bor+", "lbor", "slbor", "obor", "ubor", "learned borrowing"}
 INHERITED = {"inh", "inh+"}
 BORROWED = {"bor", "bor+", "lbor", "slbor", "obor", "ubor", "learned borrowing"}
+# Calques, with the same arguments: {{calque|el|fr|télévision}} ({{cal}}, {{clq}}), a partial calque {{pcal}},
+# a semantic loan {{sl|el|fr|influence}} (a new sense of an existing word), phono-semantic matching {{psm}}
+CALQUE = {"cal", "calque", "clq", "pcal", "partial calque", "sl", "semantic loan", "psm", "phono-semantic matching"}
+SEMANTIC_LOAN = {"sl", "semantic loan"}
+PSM = {"psm", "phono-semantic matching"}
 # Templates whose 1st/2nd arguments are a language and term: {{m|la|term}}
 LINK = {"cog", "cognate", "m", "l", "ll", "desc", "desctree", "noncog", "m+", "l-self", "mention", "link", "affix", "root"}
 DESCENDANT = {"desc", "desctree"}
@@ -92,12 +97,14 @@ def strip_nested(s):
         s = t
 
 
-def source(name, argstr, code=None, links=()):
-    """(template name, source code, source term) if this is an etymology template of `code`
-    (any language if None), or a template in `links` ({{m|la|term}}: its 1st/2nd arguments); else None.
-    The term of an etymology template falls back to the display argument when empty: {{der|en|la||alt}}."""
+def source(name, argstr, code=None, links=(), families=SOURCE):
+    """(template name, source code, source term) if this is an etymology template of `code` in one of the
+    template families `families` (`SOURCE` by default, `CALQUE` for calques; any language if None), or a
+    template in `links` ({{m|la|term}}: its 1st/2nd arguments); else None. The term of an etymology template
+    falls back to the display argument when empty: {{der|en|la||alt}}. The source language is as written,
+    so a list of languages stays whole ({{sl|el|fr,en|projection}}; `sources()` splits it)."""
     name = name.strip()
-    if name in SOURCE:
+    if name in families:
         p = [x.strip() for x in argstr.split("|") if "=" not in x]
         if len(p) >= 3 and (code is None or p[0] == code):
             t = p[2] or (p[3] if len(p) > 3 else "")
@@ -108,10 +115,16 @@ def source(name, argstr, code=None, links=()):
     return None
 
 
-def sources(text, code=None, links=()):
-    """[(template name, source code, source term)] of the etymology templates of `code` in text
-    (any language if None), plus the templates named in `links` (see `source`)."""
-    return [s for n, a in flat(text) if (s := source(n, a, code, links))]
+def sources(text, code=None, links=(), families=SOURCE):
+    """[(template name, source code, source term)] of the etymology templates of `code` in text (any language
+    if None) in the template families `families` (see `source`), plus the templates named in `links`.
+    A list of source languages gives one entry per language."""
+    out = []
+    for n, a in flat(text):
+        if (s := source(n, a, code, links, families)):
+            name, langs, t = s
+            out += [(name, c.strip(), t) for c in langs.split(",")]
+    return out
 
 
 ETYMON = {"ety", "etymon"}
@@ -160,9 +173,14 @@ def _etymon_source(a, mode, out):
 
 
 def kind(name):
-    """"inherited" or "borrowed" for an etymology template name, else None."""
+    """"inherited", "borrowed", "calque", "semantic loan" or "phono-semantic matching" for an etymology
+    template name, else None."""
     name = name.strip()
-    return "inherited" if name in INHERITED else "borrowed" if name in BORROWED else None
+    if name in INHERITED: return "inherited"
+    if name in BORROWED: return "borrowed"
+    if name in SEMANTIC_LOAN: return "semantic loan"
+    if name in PSM: return "phono-semantic matching"
+    return "calque" if name in CALQUE else None
 
 
 @dataclass

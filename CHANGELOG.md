@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `wiktionary.templates`: calques are read with `sources(text, code, links, families=CALQUE)` (`{{calque}}`,
+  `{{cal}}`, `{{clq}}`, `{{partial calque}}`, `{{sl}}` semantic loan, `{{psm}}` phono-semantic matching;
+  inh/der/bor only by default, as before), `kind()` gives their kind, and `ReverseIndex()` and `relation()`
+  take the same `families` (`relation()` then also returns "calque", "semantic loan" and "phono-semantic
+  matching")
+- `wikt-cites -c` (`--calque`): also count calques and semantic loans (which Greek words calque a French term)
+
+### Fixed
+
+- A list of languages in a source template (`{{sl|el|fr,en|projection}}`, `{{bor|fr|ru,uk|борщ}}`) is split
+  into its languages by `sources()`, `Resolver.ancestors()` and `reach_paths()` instead of being read as one
+  code
+
 ## [0.7.1] - 2026-12-01
 
 ### Changed

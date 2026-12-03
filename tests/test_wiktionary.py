@@ -114,8 +114,19 @@ class TestTemplates:
         assert T.sources(text) == [("inh", "la", "cor"), ("der", "la", "cordis")]
         assert T.sources(text, links={"m", "cog", "l"})[2:] == [("m", "la", "cors"), ("cog", "grc", "καρδία")]
 
+    def test_sources_calques_and_language_lists(self):
+        text = ("{{calque|el|fr|télévision|nocap=1}} {{sl|el|fr,en|projection}} {{cal|el|fr|automobile}} "
+                "{{bor|el|en|internet}}")
+        assert T.sources(text, "el") == [("bor", "en", "internet")]  # calques only on request
+        assert T.sources(text, "el", families=T.CALQUE) == [
+            ("calque", "fr", "télévision"), ("sl", "fr", "projection"), ("sl", "en", "projection"),
+            ("cal", "fr", "automobile")]
+        assert T.sources(text, "el", families=T.SOURCE | T.CALQUE)[-1] == ("bor", "en", "internet")
+
     def test_kind(self):
         assert (T.kind("inh+"), T.kind(" lbor "), T.kind("der")) == ("inherited", "borrowed", None)
+        assert (T.kind("cal"), T.kind("semantic loan"), T.kind("psm")) == (
+            "calque", "semantic loan", "phono-semantic matching")
 
     def test_form_of(self):
         m = T.FORM_OF.search("# {{lenition of|sga|cride}}")
@@ -197,6 +208,22 @@ class TestRelation:
         short = "{{inh|fr|fro|cuer}}, ultimately from {{m|la|cor}} via {{der|fr|la|cor}}"
         assert relation(short, "fr", self.LA) == "derived"
         assert relation(short, "fr", self.LA, via={"fro"}) == "inherited"
+
+    def test_calques(self):
+        from mediawiki_tools.wiktionary import relation
+        ALL = T.SOURCE | T.CALQUE
+        calque = "===Etymology===\nFrom {{af|el|τηλε-|όραση}}, a {{calque|el|fr|télévision|nocap=1}}."
+        semantic = "{{lbor|el|grc|ἐπιρροή}} with {{sl|el|fr|influence|nocap=1}}."
+        assert relation(calque, "el", {"fr"}) is None and relation(semantic, "el", {"fr"}) is None
+        assert relation(calque, "el", {"fr"}, families=T.CALQUE) == "calque"
+        assert relation(semantic, "el", {"fr"}, families=ALL) == "semantic loan"  # not the lbor: Greek is no parent
+        assert relation("{{etymon|el|:sl|fr:influence}}", "el", {"fr"}, families=ALL) == "semantic loan"
+        assert relation("{{etymon|el|:sl|fr:influence}}", "el", {"fr"}) is None
+        assert relation("{{etymon|el|:bor|fr:influence}}", "el", {"fr"}, families=T.CALQUE) is None
+        assert relation(calque, "el", {"en"}, families=ALL) is None
+        # an inherited term of a parent still comes first
+        mixed = "{{inh|el|grc-koi|πόρτα}} {{cal|el|fr|porte}}"
+        assert relation(mixed, "el", {"fr", "grc-koi"}, families=ALL) == "inherited"
 
 
 class TestPron:
@@ -298,6 +325,10 @@ class TestResolver:
         _, body = r.get("la", "corx")
         assert r.ancestors("la", body) == [("itc-pro", "*kord"), ("ine-pro", "*ḱḗr")]
 
+    def test_ancestors_language_list(self):
+        body = "===Etymology===\n{{bor|fr|ru,uk|борщ}}\n"
+        assert self.resolver().ancestors("fr", body, target="ru") == [("ru", "борщ"), ("uk", "борщ")]
+
     def test_reach_follows_reconstructed_descendant_lines(self):
         r = self.resolver()
         got = r.reach("ine-pro", "*ḱḗr", 2)
@@ -317,6 +348,9 @@ class TestResolver:
         assert ("en", "heart") in paths  # outer template of a nested one
         assert not {("ine-pro", "kerd-"), ("ine-pro", "ḱerd-"), ("grc", "καρδια")} & set(paths)
         assert r.get("itc-pro", "*kō̆rd")[0] == "Reconstruction:Proto-Italic/kord"  # macrons dropped too
+        w = FakeWikt({**PAGES, "Reconstruction:Proto-Italic/kord": "====Descendants====\n* {{bor|xx|la,osc|cor}}\n"})
+        paths = Resolver(w, Languages(w.db)).reach_paths("itc-pro", "*kord", 0)
+        assert {("la", "cor"), ("osc", "cor")} <= set(paths) and ("la,osc", "cor") not in paths
 
     def test_reach_keeps_affixes_apart(self):
         from mediawiki_tools.wiktionary import affix_key
@@ -351,6 +385,14 @@ class TestReverseIndex:
         idx = ReverseIndex(ETYM, links={"m"})
         assert list(idx.get("cor")) == ["cœur", "cordial", "chœur"]  # order of the pages
         assert idx.get("cor")["cordial"] == "m"
+
+    def test_calques(self):
+        pages = {"τηλεόραση": "{{calque|el|fr|télévision}}", "προβολή": "{{sl|el|fr,en|projection}}"}
+        assert ReverseIndex(pages, "el").terms == {}
+        idx = ReverseIndex(pages, "el", families=T.CALQUE)
+        assert idx.get("télévision") == {"τηλεόραση": "calque"}
+        assert idx.get("projection", {"en"}) == {"προβολή": "sl"}  # fr,en: one entry per language
+        assert ReverseIndex({"x": "{{cal|el|fr|a||display}}"}, "el", families=T.CALQUE).get("a") == {"x": "cal"}
 
 
 class TestCollected:
@@ -454,6 +496,17 @@ class TestCLI:
         wikt_cites.main(["fr", "la"])  # without terms: every entry citing Latin
         assert capsys.readouterr().out.split("\n") == [
             "cœur\tcor\tinherited", "cordial\tcōrdiālis\tderived", "chœur\tchorus\tborrowed", ""]
+        # calques are counted with -c only
+        greek = {"τηλεόραση": "\n===Etymology===\n{{af|el|τηλε-|όραση}}, a {{calque|el|fr|télévision|nocap=1}}.\n"}
+        mods = {**mods, names: mods[names].replace("}", '\t["el"] = "Greek",\n}')}
+        monkeypatch.setattr(paths, "open_db", lambda wiki: FakeDB(mods))
+        monkeypatch.setattr(wiktionary, "etymology_pages", lambda lang, wiki: greek)
+        wikt_cites.main(["-c", "Greek", "fr", "television"])
+        assert capsys.readouterr().out == "τηλεόραση\tcalque\tcalque\n"
+        wikt_cites.main(["-c", "Greek", "fr"])  # every entry calquing a French term
+        assert capsys.readouterr().out == "τηλεόραση\ttélévision\tcalque\n"
+        wikt_cites.main(["Greek", "fr", "television"])
+        assert capsys.readouterr().out == ""
 
     def test_wikt_reach(self, monkeypatch, capsys):
         from mediawiki_tools import wikt_reach, wiktionary

@@ -22,7 +22,7 @@ be built first (see the README).
 | One language's entry of a term | `mediawiki-tools wikt-entry la cor` (`LANG` is a code or a name: `Latin`; reconstructed languages give the Reconstruction page: `wikt-entry ine-pro '*ḱḗr'`) |
 | Only the etymology | `wikt-entry -e sga cride` |
 | Some subsections | `wikt-entry -s 'Descendants' sla-pro '*sьrdьce'`, `-s 'Pronunciation'`, `-s 'Derived terms\|Related terms'` |
-| Words of a language whose etymology cites a term | `wikt-cites French la cor` (with the relation: inherited, borrowed, or derived when only `{{der}}` links them; `-l` also counts mentions such as `{{m}}` and `{{cog}}`; `-v` prints each etymology) |
+| Words of a language whose etymology cites a term | `wikt-cites French la cor` (with the relation: inherited, borrowed, or derived when only `{{der}}` links them; `-l` also counts mentions such as `{{m}}` and `{{cog}}`; `-c` also counts calques and semantic loans, `wikt-cites -c Greek fr television`; `-v` prints each etymology) |
 | All words of a language citing a source language | `wikt-cites Albanian ine-pro` (no term: each entry with the terms it cites and the relation; filter `inherited`) |
 | Whether a reconstruction reaches given words | `wikt-reach ine-pro '*ḱḗr' grc:καρδία la:cordis got:𐌷𐌰𐌹𐍂𐍄𐍉` (`✓`/`✗` per word through the descendant lists; for `✗`, the root-language terms of the word's own etymology; a one-way link is `✓`; `-v` for the path) |
 | Candidate cognates in some languages | `wikt-reach ine-pro '*wĺ̥kʷos' la: grc: en:` (a language alone lists every term of it the descendant lists reach, borrowings and derivatives included) |

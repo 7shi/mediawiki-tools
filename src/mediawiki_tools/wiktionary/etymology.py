@@ -7,6 +7,8 @@ from .page import Wiktionary
 
 HEADING = re.compile(r"^(=+)\s*(.*?)\s*=+\s*$")
 BORROWING_FLAG = re.compile(r"(?:^|\|)\s*(?:bor|lbor|slbor)=")
+# What `relation()` returns for a calque, tried after inherited, borrowed and derived
+CALQUE_KINDS = ("calque", "semantic loan", "phono-semantic matching")
 
 
 def norm(s):
@@ -73,9 +75,11 @@ def cognates(text, codes, names=("cog", "cognate")):
     return out
 
 
-def relation(text, child, parents, via=(), term=None):
+def relation(text, child, parents, via=(), term=None, families=T.SOURCE):
     """How an entry of the `child` language relates to the `parents` languages, from its etymology:
     "inherited", "borrowed", "derived" (only {{der}}, which Wiktionary leaves undecided) or None (not cited).
+    With `families` (the etymology templates read, `templates.SOURCE` by default) including `templates.CALQUE`,
+    a calque of a parent's term gives "calque", "semantic loan" or "phono-semantic matching" instead.
 
     `parents` is a set of codes, usually `Languages.varieties(code)` (la: la-vul, la-med, ...). Inherited
     means an {{inh}} of `child` from a parent: Wiktionary writes each inherited stage
@@ -90,9 +94,10 @@ def relation(text, child, parents, via=(), term=None):
 
     def links(sec):
         out = [(T.kind(n) or ("derived" if n.strip() in ("der", "der+") else ""), c, t)
-               for n, c, t in T.sources(sec, child)]
+               for n, c, t in T.sources(sec, child, families=families)]
         for mode, c, t in T.etymons(sec, child):
             k = "inherited" if mode in ("inh", "inh+") else "derived" if mode in ("der", "uder") else T.kind(mode) or ""
+            if k in ("inherited", "borrowed", "derived") and not families & T.SOURCE: continue  # as for templates
             out.append((k, c, t))
         return out
 
@@ -102,6 +107,9 @@ def relation(text, child, parents, via=(), term=None):
     if any(k == "inherited" and (c in parents or c in via) for k, c, _ in ls): return "inherited"
     for k in ("borrowed", "derived"):
         if any(kk == k and c in parents for kk, c, _ in ls): return k
+    if families & T.CALQUE:  # a template, or the mode of {{etymon}}: {{etymon|el|:sl|fr:influence}}
+        for k in CALQUE_KINDS:
+            if any(kk == k and c in parents for kk, c, _ in ls): return k
     return None
 
 
@@ -123,13 +131,14 @@ class ReverseIndex:
     """Reverse index of etymology sections: source term -> the pages whose etymology cites it.
 
     `pages` is {title: text} (e.g. from `etymology_pages`). The source terms are those of
-    `templates.sources(text, lang, links)`; results keep the order of `pages`.
+    `templates.sources(text, lang, links, families)` (inh/der/bor; add `templates.CALQUE` for calques);
+    results keep the order of `pages`.
     """
 
-    def __init__(self, pages, lang=None, links=()):
+    def __init__(self, pages, lang=None, links=(), families=T.SOURCE):
         self.terms = {}
         for title, text in pages.items():
-            for name, code, term in T.sources(text, lang, links):
+            for name, code, term in T.sources(text, lang, links, families):
                 if (key := norm(term)):  # "-" and the like carry no term
                     self.terms.setdefault(key, []).append((title, code, name))
 
@@ -242,7 +251,9 @@ class Resolver:
                 p = [x.strip() for x in args.split("|") if "=" not in x]
                 if len(p) >= 3 and p[0] == code:
                     term = p[2] or (p[3] if len(p) > 3 else "")
-                    if term and term != "-" and (p[1], term) not in chain: chain.append((p[1], term))
+                    if not term or term == "-": continue
+                    for c in (x.strip() for x in p[1].split(",")):  # {{bor|fr|ru,uk|борщ}}
+                        if c and (c, term) not in chain: chain.append((c, term))
             elif name.strip() in T.ETYMON:
                 # {{etymon|hi|:inh|pra:𑀤𑀁𑀢<id:tooth>}}: the sources are `code:term` arguments
                 for _, c, term in T.etymons(f"{{{{{name}|{args}}}}}", code):
@@ -325,11 +336,15 @@ class Resolver:
                         elif name in T.LINK and len(p) >= 2: c, terms = p[0], p[1:2]
                         elif name in T.SOURCE and len(p) >= 3: c, terms = p[1], p[2:3]
                         else: continue
-                        for tt in (x.strip() for t in terms for x in t.split(",")):
-                            if not tt or T.PLACEHOLDER in tt: continue
-                            out.setdefault((c, affix_key(tt)), (tt, path))
-                            follow = (name in T.DESCENDANT or (desc_line and self.is_reconstructed(c))) and self.known(c)
-                            if follow and (allowed is None or c in allowed) and (c, tt) not in seen:
-                                seen.add((c, tt)); nxt.append((c, tt, path + [(c, tt)]))
+                        # a list of source languages ({{bor|fr|ru,uk|борщ}}) gives the term for each
+                        cs = [x.strip() for x in c.split(",")] if name in T.SOURCE else [c]
+                        for c in cs:
+                            for tt in (x.strip() for t in terms for x in t.split(",")):
+                                if not c or not tt or T.PLACEHOLDER in tt: continue
+                                out.setdefault((c, affix_key(tt)), (tt, path))
+                                follow = ((name in T.DESCENDANT or (desc_line and self.is_reconstructed(c)))
+                                          and self.known(c))
+                                if follow and (allowed is None or c in allowed) and (c, tt) not in seen:
+                                    seen.add((c, tt)); nxt.append((c, tt, path + [(c, tt)]))
             frontier = nxt
         return out
