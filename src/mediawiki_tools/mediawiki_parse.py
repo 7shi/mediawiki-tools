@@ -195,6 +195,48 @@ plistmarker   = re.compile(r"^[*#:;]+\s*")
 # Exclude remnant lines of table/template syntax (lines starting with |, !, {, })
 droplineprefixes = ("|", "!", "{", "}")
 
+def strip_quotes(line):
+    """Remove the bold/italic markup of one line as MediaWiki's Parser::doQuotes() reads it,
+    keeping the apostrophes it shows as text:
+    - '''' is an apostrophe followed by ''' (L''''Interkonsento''' -> L'Interkonsento);
+    - more than 5 are apostrophes followed by ''''';
+    - when both the italics and the bolds are odd in number, one ''' is an apostrophe
+      followed by '': preferably after a single-letter word (l'''europa'' -> l'europa),
+      else after a longer word, else after a space."""
+    parts = pquote.split(line)
+    if len(parts) == 1:
+        return line
+    runs = pquote.findall(line)
+    keep = [""] * len(runs)
+    italics = bolds = 0
+    for i, run in enumerate(runs):
+        n = len(run)
+        if n == 4:
+            keep[i], n = "'", 3
+        elif n > 5:
+            keep[i], n = "'" * (n - 5), 5
+        runs[i] = n
+        italics += n in (2, 5)
+        bolds += n in (3, 5)
+    if italics % 2 and bolds % 2:
+        single = multi = space = None
+        for i, n in enumerate(runs):
+            if n != 3:
+                continue
+            before = parts[i]
+            if before[-1:] == " ":
+                if space is None:
+                    space = i
+            elif before[-2:-1] == " ":
+                single = i
+                break
+            elif multi is None:
+                multi = i
+        i = next((j for j in (single, multi, space) if j is not None), None)
+        if i is not None:
+            keep[i] += "'"
+    return "".join(p + (keep[i] if i < len(keep) else "") for i, p in enumerate(parts))
+
 def strip(templates, text):
     """Strip markup from Wikitext, producing simple plain text"""
     if not text:
@@ -236,14 +278,15 @@ def strip(templates, text):
     text = pextlink_text.sub(r"\1", text)
     text = pextlink_bare.sub("", text)
 
-    # Remove bold/italic ('', ''')
-    text = pquote.sub("", text)
+    # Remove bold/italic ('', '''), keeping apostrophes that MediaWiki shows as text
+    text = "\n".join(strip_quotes(line) for line in text.split("\n"))
 
     # Strip list markers but keep the line's text
     lines = []
     for line in text.split("\n"):
         line = line.strip()
-        if not line or line.startswith(droplineprefixes):
+        # A line of apostrophes only (left of a run of more than 5) has no text
+        if not line.strip("' ") or line.startswith(droplineprefixes):
             continue
         line = plistmarker.sub("", line).strip()
         if line:

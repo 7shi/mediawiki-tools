@@ -89,3 +89,31 @@ class TestExistingBehaviorRegression:
         result = strip({}, text)
         assert "8350" in result
         assert "formatnum" not in result
+
+
+class TestQuotes:
+    """Bold/italic markup is removed as MediaWiki's Parser::doQuotes() reads it, so that the
+    apostrophes it shows as text stay (iowiki: L''''Interkonsento di Helsinki''' was stripped to
+    LInterkonsento, which became an unknown word)."""
+
+    def test_bold_italic(self):
+        assert strip({}, "''a'' '''b''' '''''c'''''") == "a b c"
+
+    def test_four_apostrophes(self):
+        assert strip({}, "L''''Interkonsento di Helsinki''' esas") == "L'Interkonsento di Helsinki esas"
+
+    def test_more_than_five(self):
+        assert strip({}, "a''''''b'''''") == "a'b"
+
+    def test_odd_bold_after_single_letter(self):
+        # both odd: the ''' after a single-letter word is an apostrophe followed by ''
+        assert strip({}, "di l'''europa vecina politiko'' e") == "di l'europa vecina politiko e"
+
+    def test_odd_bold_prefers_single_letter(self):
+        assert strip({}, "'''abc''' l'''x'' y") == "abc l'x y"
+
+    def test_per_line(self):
+        assert strip({}, "''a\nb''") == "a\nb"
+
+    def test_apostrophes_only_line(self):
+        assert strip({}, "a\n''''''''''\nb") == "a\nb"
