@@ -85,7 +85,8 @@ def removens(t):
     i = t.find(":")
     return t if i < 0 else t[i + 1:]
 
-pcomment = re.compile("<!--.*?-->")
+# Comments may span lines
+pcomment = re.compile("<!--.*?-->", re.DOTALL)
 plink    = re.compile(r"\[\[(.+?)\]\]")
 
 def split_toplevel(s, sep="|"):
@@ -187,11 +188,14 @@ pinterlang = re.compile(r"\[\[[a-z]{2,3}(?:-[a-z]+)*:[^\]]*\]\]")
 ptable    = re.compile(r"\{\|.*?\|\}", re.DOTALL)
 # Remnants of unresolved templates that replace() could not resolve (magic words, etc.)
 punresolved   = re.compile(r"\{\{[^{}]*\}\}")
-pheading      = re.compile(r"={2,}\s*(.*?)\s*={2,}")
+# A heading is a whole line; "<==>" in the middle of a line is text
+pheading      = re.compile(r"^={2,}[ \t]*(.*?)[ \t]*={2,}[ \t]*$", re.MULTILINE)
 pextlink_text = re.compile(r"\[https?://[^\s\]]+\s+([^\]]+)\]")
 pextlink_bare = re.compile(r"\[https?://[^\s\]]+\]")
 pquote        = re.compile(r"'{2,}")
 plistmarker   = re.compile(r"^[*#:;]+\s*")
+# Horizontal rule: four or more hyphens at the start of a line (text after it stays)
+phr           = re.compile(r"^-{4,}")
 # Exclude remnant lines of table/template syntax (lines starting with |, !, {, })
 droplineprefixes = ("|", "!", "{", "}")
 
@@ -281,10 +285,10 @@ def strip(templates, text):
     # Remove bold/italic ('', '''), keeping apostrophes that MediaWiki shows as text
     text = "\n".join(strip_quotes(line) for line in text.split("\n"))
 
-    # Strip list markers but keep the line's text
+    # Strip horizontal rules and list markers but keep the line's text
     lines = []
     for line in text.split("\n"):
-        line = line.strip()
+        line = phr.sub("", line).strip()
         # A line of apostrophes only (left of a run of more than 5) has no text
         if not line.strip("' ") or line.startswith(droplineprefixes):
             continue

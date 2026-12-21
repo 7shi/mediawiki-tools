@@ -117,3 +117,32 @@ class TestQuotes:
 
     def test_apostrophes_only_line(self):
         assert strip({}, "a\n''''''''''\nb") == "a\nb"
+
+
+class TestCommentsAndHeadings:
+    """A comment spanning lines was left in the text (with a heading-like line inside it), and
+    "<==>" in the middle of a line was read as heading markup up to the next heading
+    (iowiki: Listo pri papi)."""
+
+    def test_multiline_comment(self):
+        assert strip({}, "a\n<!--\n== Hidden ==\n-->\nb") == "a\nb"
+
+    def test_heading(self):
+        assert strip({}, "== Historio ==\n=== Detali ===  \nx") == "Historio\nDetali\nx"
+
+    def test_double_arrow_in_line(self):
+        source = "A <==> B\n=== 6ma yarcento ===\nC"
+        assert strip({}, source) == "A <==> B\n6ma yarcento\nC"
+
+
+class TestHorizontalRule:
+    """"----" at the start of a line is a horizontal rule, not text; text after it stays."""
+
+    def test_rule_line(self):
+        assert strip({}, "a\n----\nb\n-------") == "a\nb"
+
+    def test_text_after_rule(self):
+        assert strip({}, "----b") == "b"
+
+    def test_dashes_elsewhere(self):
+        assert strip({}, "a ---- b\n --- c") == "a ---- b\n--- c"
