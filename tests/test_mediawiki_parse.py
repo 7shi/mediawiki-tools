@@ -50,6 +50,22 @@ class TestTableGeneratedByTemplateExpansion:
         assert "Sequo" in result
 
 
+class TestDroppedTagsInTemplates:
+    """<ref>, <math> etc. inside a template appear only after template expansion, so their content
+    must be dropped then too (iowiki: {{POLeIDO}} left a footnote in the middle of a sentence)."""
+
+    def test_ref_in_template_is_dropped(self):
+        templates = {"POLeIDO": '<ref name="POLeIDO">Propra nomi en [[Ido]].</ref>'}
+        text = "'''Stal'''{{POLeIDO}} esas klubo.<ref>Fonto</ref> Fino."
+        assert strip(templates, text) == "Stal esas klubo. Fino."
+
+    def test_ref_around_template_is_dropped(self):
+        assert strip({"Cite": "Libro"}, "A<ref>{{Cite}}</ref> B") == "A B"
+
+    def test_non_text_tag_in_template_is_dropped(self):
+        assert strip({"M": r"<math>\leftarrow</math>18ma"}, "La {{M}}.") == "La 18ma."
+
+
 class TestInterlanguageLink:
     """Interlanguage links such as [[tr:İsmin hâlleri#...]] must be removed together with the link
     so that the language code does not leak into the plain text as a word."""

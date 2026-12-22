@@ -260,6 +260,11 @@ def strip(templates, text):
     # Resolve comments, templates, and internal links
     text = replace(templates, text)
 
+    # Reference/non-text tags inside templates appear only after expansion ({{POLeIDO}} in
+    # iowiki is a <ref>), so remove them again; otherwise pkeeptag would keep their content.
+    text = pref.sub("", text)
+    text = pdroptag.sub("", text)
+
     # Tables generated only as a result of template expansion ({{Maxim granda urbi|...}} etc.)
     # do not exist before expansion, so remove tables again after expansion.
     text = ptable.sub("", text)

@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `mediawiki_parse.strip()` removes bold/italic markup as MediaWiki reads it (`strip_quotes()`), keeping the
   apostrophes it shows as text: `L''''Interkonsento'''` gives `L'Interkonsento` instead of `LInterkonsento`,
   and `l'''europa''` gives `l'europa`. Lines of apostrophes only are dropped, as before
+- `mediawiki_parse.strip()` also drops `<ref>`, `<gallery>`, `<math>` and `<timeline>` that come from templates,
+  with their content. They were removed only before template expansion, so a footnote in a template was left in
+  the middle of the sentence
 
 ## [0.7.1] - 2026-12-01
 
