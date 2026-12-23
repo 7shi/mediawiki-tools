@@ -106,6 +106,10 @@ class TestExistingBehaviorRegression:
         assert "8350" in result
         assert "formatnum" not in result
 
+    def test_formatnum_ignores_case(self):
+        # iowiki: {{Formatnum:147066}} (Port-Louis) lost the number
+        assert strip({}, "ol havis {{Formatnum:147066}} habitanti.") == "ol havis 147066 habitanti."
+
 
 class TestQuotes:
     """Bold/italic markup is removed as MediaWiki's Parser::doQuotes() reads it, so that the

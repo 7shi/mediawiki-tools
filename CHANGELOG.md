@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `mediawiki_parse.strip()` also drops `<ref>`, `<gallery>`, `<math>` and `<timeline>` that come from templates,
   with their content. They were removed only before template expansion, so a footnote in a template was left in
   the middle of the sentence
+- `mediawiki_parse.strip()` reads `formatnum` in any case: `{{Formatnum:147066}}` lost its number
 
 ## [0.7.1] - 2026-12-01
 

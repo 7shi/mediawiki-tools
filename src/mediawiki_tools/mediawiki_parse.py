@@ -170,7 +170,7 @@ def substitute_params(body, args):
     return scan(body)
 
 pmagicword = re.compile(r"^(?:subst:|safesubst:|<noinclude/>)*#")
-pformatnum = re.compile(r"^(?:subst:|safesubst:|<noinclude/>)*formatnum:\s*")
+pformatnum = re.compile(r"^(?:subst:|safesubst:|<noinclude/>)*formatnum:\s*", re.IGNORECASE)
 
 # Remove reference tags and non-text tags (discarding their content)
 pref     = re.compile(r"<ref\b[^>]*/>|<ref\b[^>]*>.*?</ref>", re.IGNORECASE | re.DOTALL)
